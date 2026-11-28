@@ -268,27 +268,40 @@ class _AuthScreenState extends State<AuthScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AnimatedSwitcher(
+          // The form's height glides to the new step's, so the sign-in
+          // options below it move smoothly instead of jumping.
+          AnimatedSize(
             duration: reduceMotion ? Duration.zero : AppMotion.standard,
-            switchInCurve: AppMotion.emphasizedCurve,
-            switchOutCurve: AppMotion.exitCurve,
-            transitionBuilder: (child, animation) => FadeTransition(
-              opacity: animation,
-              child: SlideTransition(
-                position: Tween(
-                  begin: const Offset(0.08, 0),
-                  end: Offset.zero,
-                ).animate(animation),
-                child: child,
+            curve: AppMotion.standardCurve,
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: reduceMotion ? Duration.zero : AppMotion.standard,
+              switchInCurve: AppMotion.emphasizedCurve,
+              switchOutCurve: AppMotion.exitCurve,
+              transitionBuilder: (child, animation) => FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween(
+                    begin: const Offset(0.08, 0),
+                    end: Offset.zero,
+                  ).animate(animation),
+                  child: child,
+                ),
               ),
-            ),
-            layoutBuilder: (current, previous) => Stack(
-              alignment: Alignment.topCenter,
-              children: [...previous, ?current],
-            ),
-            child: KeyedSubtree(
-              key: ValueKey('${_usePhone}_${_sentTo != null}'),
-              child: step,
+              // Only the incoming step sets the height; the outgoing one
+              // fades over it without holding the old height until it ends.
+              layoutBuilder: (current, previous) => Stack(
+                alignment: Alignment.topCenter,
+                children: [
+                  for (final old in previous)
+                    Positioned(top: 0, left: 0, right: 0, child: old),
+                  ?current,
+                ],
+              ),
+              child: KeyedSubtree(
+                key: ValueKey('${_usePhone}_${_sentTo != null}'),
+                child: step,
+              ),
             ),
           ),
           if (_sentTo == null) ...[

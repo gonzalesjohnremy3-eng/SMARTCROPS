@@ -78,6 +78,30 @@ Future<void> _sendCode(
   await _step(tester);
 }
 
+/// Taps [text] and returns the biggest single-frame move of the provider
+/// buttons, as a share of how far they moved in total. A smooth switch spreads
+/// the move over many frames; a stagger does it in one.
+Future<double> _biggestJumpTapping(WidgetTester tester, String text) async {
+  final buttons = find.byTooltip('Continue with Google');
+  await tester.ensureVisible(find.text(text));
+  await tester.pumpAndSettle();
+  final start = tester.getTopLeft(buttons).dy;
+
+  await tester.tap(find.text(text));
+  var previous = start;
+  var biggest = 0.0;
+  for (var i = 0; i < 40; i++) {
+    await tester.pump(const Duration(milliseconds: 16));
+    final y = tester.getTopLeft(buttons).dy;
+    if ((y - previous).abs() > biggest) biggest = (y - previous).abs();
+    previous = y;
+  }
+  await tester.pumpAndSettle();
+  final total = (tester.getTopLeft(buttons).dy - start).abs();
+
+  return total == 0 ? 0 : biggest / total;
+}
+
 // Alternatives sit below the fold on a phone, as the Farmer would scroll to them.
 Future<void> _scrollAndTap(WidgetTester tester, String text) async {
   await tester.ensureVisible(find.text(text));
@@ -289,6 +313,29 @@ void main() {
       await _scrollAndTap(tester, 'Use phone instead');
 
       expect(find.text('Mobile number'), findsOneWidget);
+    });
+
+    testWidgets('switching to email glides the buttons below, not jumps', (
+      tester,
+    ) async {
+      await _pump(tester);
+
+      expect(
+        await _biggestJumpTapping(tester, 'Use email instead'),
+        lessThan(0.5),
+      );
+    });
+
+    testWidgets('switching back to phone glides the buttons below', (
+      tester,
+    ) async {
+      await _pump(tester);
+      await _scrollAndTap(tester, 'Use email instead');
+
+      expect(
+        await _biggestJumpTapping(tester, 'Use phone instead'),
+        lessThan(0.5),
+      );
     });
 
     testWidgets('Google and Facebook carry their brand logos', (tester) async {
