@@ -1090,11 +1090,11 @@ class AppLocalizationsTl extends AppLocalizations {
       'Mga partner product na tumutugma sa iyong diagnosis';
 
   @override
-  String get scanDemoBannerTitle => 'Demo na diagnosis';
+  String get scanDemoBannerTitle => 'Paunang resulta';
 
   @override
   String get scanDemoBannerBody =>
-      'Hindi nakasagot ang Smart Crops AI para sa larawang ito kaya ito ay malinaw na may labeling na sample na resulta. Itanggap ang gabay na ito bilang mungkahi lamang at i-verify sa iyong barangay o municipal agricultural technologist. Lalabas ang live na AI result sa sandaling bumalik ang serbisyo.';
+      'Abala ang AI service, kaya ito ay paunang resulta. Mangyaring kumpirmahin sa iyong agricultural technician bago gamutin.';
 
   @override
   String get scanDetailCause => 'Bakit ito nangyayari';

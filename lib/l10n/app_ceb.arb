@@ -897,11 +897,11 @@
   "@shopProfileSubtitle": {
     "description": "Agri Shop row subtitle in Profile"
   },
-  "scanDemoBannerTitle": "Demo nga diagnosis",
+  "scanDemoBannerTitle": "Inisyal nga resulta",
   "@scanDemoBannerTitle": {
     "description": "Banner title when the offline demo sample is shown"
   },
-  "scanDemoBannerBody": "Wala makatubag ang Smart Crops AI para sa litratong kini, busa kini usa ka tinag tag nga sample resulta. Isipon kini isip giya lamang ug i-verify sa imong barangay o municipal agricultural technologist. Mobalik dayon ang live nga resulta sa AI sa dihang mobalik ang serbisyo.",
+  "scanDemoBannerBody": "Busy ang AI service, busa kini usa ka inisyal nga resulta. Palihug kumpirmaha sa imong agricultural technician sa dili pa magtambal.",
   "@scanDemoBannerBody": {
     "description": "Banner body explaining the offline demo sample"
   },

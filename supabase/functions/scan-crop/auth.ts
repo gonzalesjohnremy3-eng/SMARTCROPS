@@ -32,3 +32,33 @@ export function buildCorsHeaders(
   }
   return headers;
 }
+
+export type ImageUrlCheck = { ok: true } | { ok: false; error: string };
+
+/**
+ * The function downloads the photo itself, so it must only be pointed at the
+ * Farmer's own folder in this project's scan-images bucket. Anything else would
+ * let a caller make the server fetch an arbitrary address.
+ */
+export function validateScanImageUrl(
+  imageUrl: unknown,
+  supabaseUrl: string,
+  userId: string,
+): ImageUrlCheck {
+  const refused: ImageUrlCheck = { ok: false, error: 'imageUrl is not one of your uploaded scan photos' };
+  if (typeof imageUrl !== 'string') return refused;
+
+  let url: URL;
+  let project: URL;
+  try {
+    url = new URL(imageUrl);
+    project = new URL(supabaseUrl);
+  } catch {
+    return refused;
+  }
+
+  // The URL parser resolves "../", so compare the cleaned-up path.
+  const folder = `/storage/v1/object/public/scan-images/${userId}/`;
+  if (url.origin !== project.origin || !url.pathname.startsWith(folder)) return refused;
+  return { ok: true };
+}

@@ -1,9 +1,16 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { authorizeScanRequest, buildCorsHeaders } from './auth.ts';
-import { classifyOpenAIError, ProviderKeyUnavailable } from './ai_errors.ts';
+import { authorizeScanRequest, buildCorsHeaders, validateScanImageUrl } from './auth.ts';
+import {
+  classifyGeminiError,
+  classifyOpenAIError,
+  isTimeout,
+  ModelUnavailable,
+  toProviderError,
+} from './ai_errors.ts';
+import { Budget } from './budget.ts';
 import { runGeminiModels } from './gemini_runner.ts';
-import { DiagnosisResult, PoolKey, runKeyPool } from './pool_runner.ts';
+import { AttemptContext, DiagnosisResult, orderKeys, PoolKey, runKeyPool } from './pool_runner.ts';
 
 const allowedOrigins = (Deno.env.get('ALLOWED_ORIGINS') ?? '')
   .split(',')
@@ -15,7 +22,12 @@ function corsFor(req: Request): Record<string, string> {
 }
 
 const OPENAI_MODEL = Deno.env.get('OPENAI_MODEL') ?? 'gpt-4o';
-const AI_TIMEOUT_MS = 45_000;
+// One scan may spend at most AI_TOTAL_BUDGET_MS on providers. The app waits
+// longer than this, so it always receives the function's own answer and never
+// gives up while a scan is still being saved.
+const AI_TOTAL_BUDGET_MS = 35_000;
+const AI_ATTEMPT_MS = 12_000;
+const IMAGE_DOWNLOAD_MS = 10_000;
 
 function parseDiagnosisJson(raw: string, cropName: string): DiagnosisResult {
   const parsed = JSON.parse(raw);
@@ -34,7 +46,7 @@ const SYSTEM_PROMPT =
   'disease_detected (string), confidence_score (number 0-100), common_crop (string), recommended_actions (array of strings).';
 
 async function downloadImage(imageUrl: string): Promise<{ base64: string; mimeType: string }> {
-  const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(AI_TIMEOUT_MS) });
+  const imageResponse = await fetch(imageUrl, { signal: AbortSignal.timeout(IMAGE_DOWNLOAD_MS) });
   if (!imageResponse.ok) {
     throw new Error(`image fetch failed: ${imageResponse.status}`);
   }
@@ -55,27 +67,35 @@ async function callGeminiModel(
   base64: string,
   mimeType: string,
   cropName: string,
+  timeoutMs: number,
 ): Promise<DiagnosisResult> {
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: [
-            { text: `${SYSTEM_PROMPT}\nExpected crop type: ${cropName || 'Unknown'}` },
-            { inline_data: { mime_type: mimeType, data: base64 } },
-          ],
-        }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-      }),
-    },
-  );
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: 'POST',
+        signal: AbortSignal.timeout(timeoutMs),
+        // The key goes in a header so it never lands in a logged URL.
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: `${SYSTEM_PROMPT}\nExpected crop type: ${cropName || 'Unknown'}` },
+              { inline_data: { mime_type: mimeType, data: base64 } },
+            ],
+          }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+        }),
+      },
+    );
+  } catch (error) {
+    if (isTimeout(error)) throw new ModelUnavailable(`${model} timed out`, model);
+    throw error;
+  }
   if (!response.ok) {
     const body = await response.text();
-    throw new Error(`gemini ${response.status}: ${body.slice(0, 200)}`);
+    throw toProviderError(classifyGeminiError(response.status, body), model);
   }
   const json = await response.json();
   const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
@@ -85,10 +105,11 @@ async function callGeminiModel(
   return parseDiagnosisJson(text, cropName);
 }
 
-async function recordGeminiAttempt(
+async function recordAttempt(
   supabaseClient: any,
   userId: string,
   keyId: string,
+  provider: 'Gemini' | 'OpenAI',
   model: string,
   status: 'success' | 'error',
   error?: string,
@@ -98,20 +119,27 @@ async function recordGeminiAttempt(
     .insert({
       user_id: userId,
       key_id: keyId,
-      provider: 'Gemini',
+      provider,
       model,
       status,
       error: error ? error.slice(0, 500) : null,
     });
   if (insertError) {
-    console.error(`Failed to record Gemini attempt for ${model}: ${insertError.message}`);
+    console.error(`Failed to record ${provider} attempt for ${model}: ${insertError.message}`);
   }
 }
 
-async function diagnoseWithOpenAI(apiKey: string, imageUrl: string, cropName: string): Promise<DiagnosisResult> {
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
+async function diagnoseWithOpenAI(
+  apiKey: string,
+  imageUrl: string,
+  cropName: string,
+  timeoutMs: number,
+): Promise<DiagnosisResult> {
+  let response: Response;
+  try {
+    response = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
-    signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
     headers: {
       'Authorization': `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
@@ -130,11 +158,16 @@ async function diagnoseWithOpenAI(apiKey: string, imageUrl: string, cropName: st
       ],
       response_format: { type: 'json_object' },
     }),
-  });
+    });
+  } catch (error) {
+    if (isTimeout(error)) throw new ModelUnavailable(`${OPENAI_MODEL} timed out`, OPENAI_MODEL);
+    throw error;
+  }
   if (!response.ok) {
-    const failure = classifyOpenAIError(response.status, await response.text());
-    if (failure.shouldDeactivate) throw new ProviderKeyUnavailable(failure.message);
-    throw new Error(failure.message);
+    throw toProviderError(
+      classifyOpenAIError(response.status, await response.text()),
+      OPENAI_MODEL,
+    );
   }
   const json = await response.json();
   const text = json?.choices?.[0]?.message?.content;
@@ -148,23 +181,50 @@ async function diagnoseWithKey(
   key: PoolKey,
   imageUrl: string,
   cropName: string,
-  context: { userId: string; supabaseClient: any },
+  attempt: AttemptContext,
+  context: { userId: string; supabaseClient: any; download: () => ReturnType<typeof downloadImage> },
 ): Promise<DiagnosisResult> {
   const normalized = (key.provider ?? '').toLowerCase();
+  const budget = attempt.budget ?? new Budget(AI_ATTEMPT_MS);
   if (normalized === 'gemini' || normalized === 'google') {
     return runGeminiModels({
       apiKey: key.api_key_encrypted,
       imageUrl,
       cropName,
-      download: downloadImage,
+      download: context.download,
       callModel: (model, base64, mimeType) =>
-        callGeminiModel(key.api_key_encrypted, model, base64, mimeType, cropName),
+        callGeminiModel(
+          key.api_key_encrypted,
+          model,
+          base64,
+          mimeType,
+          cropName,
+          budget.attemptMs(AI_ATTEMPT_MS),
+        ),
       record: (model, status, error) =>
-        recordGeminiAttempt(context.supabaseClient, context.userId, key.id, model, status, error),
+        recordAttempt(context.supabaseClient, context.userId, key.id, 'Gemini', model, status, error),
+      skipModels: attempt.skipModels,
+      budget: attempt.budget,
     });
   }
   if (normalized === 'openai') {
-    return diagnoseWithOpenAI(key.api_key_encrypted, imageUrl, cropName);
+    if (attempt.skipModels.has(OPENAI_MODEL)) {
+      throw new ModelUnavailable('OpenAI model already failed during this scan', OPENAI_MODEL);
+    }
+    try {
+      const result = await diagnoseWithOpenAI(
+        key.api_key_encrypted,
+        imageUrl,
+        cropName,
+        budget.attemptMs(AI_ATTEMPT_MS),
+      );
+      await recordAttempt(context.supabaseClient, context.userId, key.id, 'OpenAI', OPENAI_MODEL, 'success');
+      return result;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      await recordAttempt(context.supabaseClient, context.userId, key.id, 'OpenAI', OPENAI_MODEL, 'error', message);
+      throw err;
+    }
   }
   throw new Error(`unsupported provider: ${key.provider}`);
 }
@@ -215,6 +275,14 @@ serve(async (req) => {
     }
     const scanUserId = authorization.userId;
 
+    const imageCheck = validateScanImageUrl(imageUrl, Deno.env.get('SUPABASE_URL') ?? '', scanUserId);
+    if (!imageCheck.ok) {
+      return new Response(
+        JSON.stringify({ error: imageCheck.error }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+      );
+    }
+
     // 1. Fetch all active keys; iterate under-quota ones, lowest usage first.
     const { data: allActiveKeys, error: fetchError } = await supabaseClient
       .from('ai_keys_pool')
@@ -240,16 +308,30 @@ serve(async (req) => {
     }
 
     // 2. Rotate through providers until one really diagnoses the image.
+    // The photo is downloaded once, however many keys and models are tried.
+    let photo: ReturnType<typeof downloadImage> | undefined;
+    const download = () => (photo ??= downloadImage(imageUrl));
+
+    const budget = new Budget(AI_TOTAL_BUDGET_MS);
     const { result, usedKey, attempts } = await runKeyPool(
       supabaseClient,
-      availableKeys as PoolKey[],
-      (key) => diagnoseWithKey(key, imageUrl, cropName ?? '', { userId: scanUserId, supabaseClient }),
+      orderKeys(availableKeys as PoolKey[]),
+      (key, attempt) =>
+        diagnoseWithKey(key, imageUrl, cropName ?? '', attempt, {
+          userId: scanUserId,
+          supabaseClient,
+          download,
+        }),
+      { budget },
     );
 
     if (!result || !usedKey) {
+      // Provider messages stay in the server log; the app only needs to know
+      // the AI is unavailable so it can fall back.
+      console.error(`scan failed for ${scanUserId}: ${attempts.join(' | ')}`);
       return new Response(
-        JSON.stringify({ error: 'AI analysis failed on every configured key', detail: attempts }),
-        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
+        JSON.stringify({ error: 'AI analysis is unavailable right now. Please try again.', code: 'ai_unavailable' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } },
       );
     }
 

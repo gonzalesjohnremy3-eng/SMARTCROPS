@@ -9,11 +9,13 @@ import '../models/app_models.dart';
 import 'farm_data_loader.dart';
 import 'farm_snapshot.dart';
 import 'service_data_cache_store.dart';
+import 'package:smart_crops/features/scan/domain/scan_failure.dart';
 import 'package:smart_crops/features/auth/domain/oauth_redirect.dart';
 
 /// How long the Farmer waits for the `scan-crop` function before the offline
-/// demo takes over.
-const aiScanTimeout = Duration(seconds: 60);
+/// fallback takes over. It must outlast the function's own time budget so the
+/// app always gets the function's answer (see scan_timeout_contract_test).
+const aiScanTimeout = Duration(seconds: 50);
 
 class SmartCropsService with ChangeNotifier {
   SmartCropsService({
@@ -321,11 +323,12 @@ class SmartCropsService with ChangeNotifier {
     notifyListeners();
 
     try {
+      // A 200 with no usable data also counts as the AI not answering.
+      var aiUnavailable = true;
       try {
-        // Invoke Supabase Edge Function 'scan-crop'. The function can spend
-        // minutes rotating through AI keys when providers are failing, so the
-        // Farmer is not left on a spinner: after this wait the catch below
-        // falls back to the labelled offline demo.
+        // Invoke Supabase Edge Function 'scan-crop'. The function answers
+        // within its own time budget; if the AI cannot, the fallback below
+        // gives the Farmer a preliminary result instead of a spinner.
         debugPrint('scan: calling scan-crop');
         final response = await _supabase.functions
             .invoke(
@@ -355,9 +358,12 @@ class SmartCropsService with ChangeNotifier {
         debugPrint('AI Scan returned no usable result; demo fallback (demo=$allowOfflineDemo)');
       } catch (e) {
         debugPrint('AI Scan Edge Function failed: $e');
+        aiUnavailable = scanFailureMeansUnavailable(e);
       }
 
-      if (!allowOfflineDemo) {
+      // Only an unavailable AI may be covered by a preliminary result. A
+      // refused photo or a crashed function is a real error and must show as one.
+      if (!allowOfflineDemo || !aiUnavailable) {
         return null;
       }
 

@@ -1374,11 +1374,11 @@
   "@shopProfileSubtitle": {
     "description": "Agri Shop row subtitle in Profile"
   },
-  "scanDemoBannerTitle": "Demo diagnosis",
+  "scanDemoBannerTitle": "Preliminary result",
   "@scanDemoBannerTitle": {
     "description": "Banner title when the offline demo sample is shown"
   },
-  "scanDemoBannerBody": "Smart Crops AI could not answer for this photo, so this is a clearly labeled sample result. Treat it as guidance only and confirm with your barangay or municipal agricultural technologist. The live AI result will appear as soon as the service recovers.",
+  "scanDemoBannerBody": "The AI service was busy, so this is a preliminary result. Please confirm with your agricultural technician before treating.",
   "@scanDemoBannerBody": {
     "description": "Banner body explaining the offline demo sample"
   },
