@@ -33,9 +33,9 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-                <data
-                    android:scheme="smartcrops"
-                    android:host="" />
+                <!-- No host: any smartcrops://<host> link, including the OAuth
+                     return smartcrops://login-callback. -->
+                <data android:scheme="smartcrops" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
