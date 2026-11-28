@@ -13,7 +13,6 @@ import 'package:smart_crops/models/app_models.dart';
 import 'package:smart_crops/services/smart_crops_service.dart';
 
 const onboardingCompleteKey = 'onboarding_complete';
-const profileCompleteKey = 'profile_complete';
 
 const _gutter = AppSpacing.s5;
 const _stepCount = 3;
@@ -109,7 +108,6 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(onboardingCompleteKey, true);
-      await prefs.setBool(profileCompleteKey, true);
 
       if (mounted) {
         context.trackEvent('profile_completed');

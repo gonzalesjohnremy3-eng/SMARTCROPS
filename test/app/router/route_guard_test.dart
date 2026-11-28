@@ -81,6 +81,20 @@ void main() {
     expect(action.reason, RouteReason.home);
   });
 
+  test('signed-in farmer with a completed profile on the auth screen goes home', () {
+    const context = RouteContext(
+      isAuthenticated: true,
+      onboardingComplete: true,
+      profileComplete: true,
+      requestedLocation: '/auth',
+      requestedAccess: RouteAccess.public,
+    );
+
+    final action = resolveRoute(context);
+
+    expect(action.location, '/home');
+  });
+
   test('signed-in farmer with a profile opens the requested destination', () {
     const context = RouteContext(
       isAuthenticated: true,

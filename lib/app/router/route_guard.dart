@@ -78,9 +78,11 @@ RouteAction resolveRoute(RouteContext context) {
   }
 
   if (context.requestedLocation == '/' ||
+      context.requestedLocation == '/auth' ||
       context.requestedLocation == '/setup/profile') {
-    // The OAuth callback returns to the site root and the login flow lands on
-    // /setup/profile; with a complete profile neither is a destination.
+    // The OAuth callback returns to the site root, the login flow lands on
+    // /setup/profile, and a Farmer who signs in while on /auth is already in;
+    // with a complete profile none of these is a destination.
     return const RouteAction(
       location: '/home',
       reason: RouteReason.home,

@@ -196,6 +196,53 @@ void main() {
         reason: 'the guard must use live completion state, not startup state');
   });
 
+  testWidgets('a sign-in that arrives after launch moves the Farmer off the auth screen',
+      (tester) async {
+    var signedIn = false;
+    final authChanges = ChangeNotifier();
+    final onboarding = OnboardingController(
+      onboardingComplete: true,
+      profileComplete: false,
+    );
+    final router = buildAppRouter(
+      initialLocation: '/auth',
+      onboarding: onboarding,
+      isAuthenticated: () => signedIn,
+      authChanges: authChanges,
+    );
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: onboarding),
+          ChangeNotifierProvider(create: (_) => SmartCropsService()),
+          ChangeNotifierProvider(create: (_) => WeatherService()),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          supportedLocales: const [Locale('en'), Locale('tl'), Locale('ceb')],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    signedIn = true;
+    // ignore: invalid_use_of_protected_member
+    authChanges.notifyListeners();
+    await tester.pumpAndSettle();
+
+    expect(
+      router.routerDelegate.currentConfiguration.uri.path,
+      '/setup/profile',
+    );
+  });
+
   testWidgets(
     'a reload at a location without a route lands on the hub instead of the not-found screen',
     (tester) async {
