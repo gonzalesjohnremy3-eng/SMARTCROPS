@@ -17,6 +17,13 @@ class UserProfile {
     this.avatarUrl,
   });
 
+  /// Profile setup is done once the Farmer has named their farm and place. It
+  /// is read from the account, so a new sign-in on a phone that already set up
+  /// another account still gets its own setup.
+  bool get isComplete =>
+      (farmName?.trim().isNotEmpty ?? false) &&
+      (location?.trim().isNotEmpty ?? false);
+
   factory UserProfile.fromJson(Map<String, dynamic> json) {
     return UserProfile(
       id: json['id'] ?? '',

@@ -38,6 +38,7 @@ GoRouter buildAppRouter({
   bool enforceGuard = true,
   OnboardingController? onboarding,
   bool Function()? isAuthenticated,
+  Listenable? authChanges,
   List<NavigatorObserver>? observers,
 }) {
   final controller = onboarding ??
@@ -49,7 +50,7 @@ GoRouter buildAppRouter({
   GoRouter? routerRef;
   final router = GoRouter(
     initialLocation: initialLocation,
-    refreshListenable: controller,
+    refreshListenable: Listenable.merge([controller, ?authChanges]),
     observers: observers,
     routes: [
       GoRoute(

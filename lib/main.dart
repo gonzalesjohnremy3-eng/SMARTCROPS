@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:smart_crops/app/router/app_router.dart';
+import 'package:smart_crops/app/router/auth_session_bridge.dart';
 import 'package:smart_crops/app/router/onboarding_controller.dart';
 import 'package:smart_crops/app/theme/app_theme.dart';
 import 'package:smart_crops/app/localization/language_preference.dart';
@@ -53,11 +54,24 @@ Future<void> main() async {
   final agriProEntitlement = AgriProEntitlement();
   await agriProEntitlement.load();
 
-  // Initialize profile setup completion flags
+  // Onboarding is per device. Profile setup is per account, so it follows the
+  // signed-in Farmer's own profile rather than a flag saved on the phone.
   final prefs = await SharedPreferences.getInstance();
   final onboardingController = OnboardingController(
     onboardingComplete: prefs.getBool('onboarding_complete') ?? false,
-    profileComplete: prefs.getBool('profile_complete') ?? false,
+    profileComplete: smartCropsService.currentUserProfile?.isComplete ?? false,
+  );
+  smartCropsService.addListener(
+    () => onboardingController.syncProfile(smartCropsService.currentUserProfile),
+  );
+
+  // Google and Facebook sign-in complete after launch, through a deep link.
+  final authChanges = AuthSessionBridge(
+    changes: Supabase.instance.client.auth.onAuthStateChange,
+    onSignedIn: () async {
+      await smartCropsService.initializeUserData();
+      await smartCropsService.startRealtimeNotifications();
+    },
   );
 
   final localeProvider = LocaleProvider(preference: languagePreference);
@@ -79,6 +93,7 @@ Future<void> main() async {
     billingRepository: SimulatedProBilling(Supabase.instance.client),
     localeProvider: localeProvider,
     analytics: analytics,
+    authChanges: authChanges,
   ));
 }
 
@@ -93,6 +108,7 @@ class SmartCropsApp extends StatefulWidget {
     required this.billingRepository,
     required this.localeProvider,
     required this.analytics,
+    this.authChanges,
   });
 
   final LanguagePreference languagePreference;
@@ -103,6 +119,7 @@ class SmartCropsApp extends StatefulWidget {
   final BillingRepository billingRepository;
   final LocaleProvider localeProvider;
   final Analytics analytics;
+  final Listenable? authChanges;
 
   @override
   State<SmartCropsApp> createState() => _SmartCropsAppState();
@@ -118,6 +135,7 @@ class _SmartCropsAppState extends State<SmartCropsApp> {
     super.initState();
     _router = buildAppRouter(
       onboarding: widget.onboardingController,
+      authChanges: widget.authChanges,
       observers: [AnalyticsRouteObserver(widget.analytics)],
     );
     _deepLinks = DeepLinkHandler(_router);
