@@ -208,7 +208,7 @@ void main() {
       scans: [_scan('d', 'Early blight', source: demoScanSource)],
     );
 
-    expect(find.text('Demo diagnosis'), findsOneWidget);
+    expect(find.text('Preliminary result'), findsOneWidget);
   });
 
   testWidgets('empty state explains and offers a scan', (tester) async {

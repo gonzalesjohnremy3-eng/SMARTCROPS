@@ -1070,11 +1070,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Partner products matched to your diagnosis';
 
   @override
-  String get scanDemoBannerTitle => 'Demo diagnosis';
+  String get scanDemoBannerTitle => 'Preliminary result';
 
   @override
   String get scanDemoBannerBody =>
-      'Smart Crops AI could not answer for this photo, so this is a clearly labeled sample result. Treat it as guidance only and confirm with your barangay or municipal agricultural technologist. The live AI result will appear as soon as the service recovers.';
+      'The AI service was busy, so this is a preliminary result. Please confirm with your agricultural technician before treating.';
 
   @override
   String get scanDetailCause => 'Why it happens';

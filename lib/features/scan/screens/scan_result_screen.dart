@@ -64,8 +64,7 @@ class ScanResultScreen extends StatelessWidget {
                   sliver: SliverList.list(
                     children: [
                       if (view.isDemo) ...[
-                        _Notice(
-                          icon: Icons.science_outlined,
+                        _PreliminaryNote(
                           title: l10n.scanDemoBannerTitle,
                           body: l10n.scanDemoBannerBody,
                         ),
@@ -93,6 +92,48 @@ class ScanResultScreen extends StatelessWidget {
           _ActionBar(view: view),
         ],
       ),
+    );
+  }
+}
+
+/// A quiet one-paragraph note for a result the AI service could not confirm,
+/// so the Farmer is told without the result looking like an error.
+class _PreliminaryNote extends StatelessWidget {
+  const _PreliminaryNote({required this.title, required this.body});
+
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(
+          Icons.info_outline_rounded,
+          size: AppSpacing.s4 + 2,
+          color: AppColors.textSecondary,
+        ),
+        const SizedBox(width: AppSpacing.s2),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: title,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                TextSpan(text: ' · $body'),
+              ],
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

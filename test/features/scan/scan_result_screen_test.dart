@@ -90,7 +90,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Demo diagnosis'), findsOneWidget);
+    expect(find.textContaining('Preliminary result'), findsOneWidget);
     expect(find.text('Why it happens'), findsOneWidget);
     expect(find.text('What you will see'), findsOneWidget);
     expect(find.text('How to prevent it'), findsOneWidget);
@@ -100,7 +100,7 @@ void main() {
   testWidgets('real input does not render the demo banner', (tester) async {
     await _pump(tester, _confident);
 
-    expect(find.text('Demo diagnosis'), findsNothing);
+    expect(find.textContaining('Preliminary result'), findsNothing);
   });
 
   group('confident diagnosis', () {

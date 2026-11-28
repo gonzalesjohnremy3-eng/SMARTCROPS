@@ -19,7 +19,7 @@ void main() {
 
     expect(
       status,
-      contains('Current verification: flutter test (649 passing)'),
+      contains('Current verification: flutter test (663 passing)'),
     );
   });
 

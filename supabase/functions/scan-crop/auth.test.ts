@@ -51,3 +51,70 @@ Deno.test('buildCorsHeaders does not allow an unknown browser origin', () => {
     throw new Error('unknown origins must not be granted CORS access');
   }
 });
+
+import { validateScanImageUrl } from './auth.ts';
+
+function assertEquals(actual: unknown, expected: unknown) {
+  if (actual !== expected) {
+    throw new Error(`expected ${expected}, got ${actual}`);
+  }
+}
+
+const project = 'https://abc123.supabase.co';
+const farmer = 'farmer-1';
+
+Deno.test('a photo in the Farmer\'s own scan-images folder is accepted', () => {
+  const result = validateScanImageUrl(
+    `${project}/storage/v1/object/public/scan-images/${farmer}/1700000000.jpg`,
+    project,
+    farmer,
+  );
+
+  assertEquals(result.ok, true);
+});
+
+Deno.test('a photo in another Farmer\'s folder is refused', () => {
+  const result = validateScanImageUrl(
+    `${project}/storage/v1/object/public/scan-images/someone-else/1.jpg`,
+    project,
+    farmer,
+  );
+
+  assertEquals(result.ok, false);
+});
+
+Deno.test('an address on another website is refused', () => {
+  const result = validateScanImageUrl(`https://evil.example/scan-images/${farmer}/1.jpg`, project, farmer);
+
+  assertEquals(result.ok, false);
+});
+
+Deno.test('an address inside the network is refused', () => {
+  const result = validateScanImageUrl('http://169.254.169.254/latest/meta-data/', project, farmer);
+
+  assertEquals(result.ok, false);
+});
+
+Deno.test('a look-alike host is refused', () => {
+  const result = validateScanImageUrl(
+    `https://abc123.supabase.co.evil.example/storage/v1/object/public/scan-images/${farmer}/1.jpg`,
+    project,
+    farmer,
+  );
+
+  assertEquals(result.ok, false);
+});
+
+Deno.test('a path that climbs out of the folder is refused', () => {
+  const result = validateScanImageUrl(
+    `${project}/storage/v1/object/public/scan-images/${farmer}/../someone-else/1.jpg`,
+    project,
+    farmer,
+  );
+
+  assertEquals(result.ok, false);
+});
+
+Deno.test('something that is not a web address is refused', () => {
+  assertEquals(validateScanImageUrl('not a url', project, farmer).ok, false);
+});
