@@ -7,14 +7,17 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 void main() {
   late StreamController<AuthState> changes;
   late int loads;
+  late int signOuts;
   late AuthSessionBridge bridge;
 
   setUp(() {
     changes = StreamController<AuthState>.broadcast(sync: true);
     loads = 0;
+    signOuts = 0;
     bridge = AuthSessionBridge(
       changes: changes.stream,
       onSignedIn: () async => loads++,
+      onSignedOut: () async => signOuts++,
     );
   });
 
@@ -43,5 +46,17 @@ void main() {
     changes.add(AuthState(AuthChangeEvent.signedOut, null));
 
     expect(told, 2);
+  });
+
+  test('signing out lets the app forget the Farmer who left', () {
+    changes.add(AuthState(AuthChangeEvent.signedOut, null));
+
+    expect(signOuts, 1);
+  });
+
+  test('signing in does not run the sign-out hook', () {
+    changes.add(AuthState(AuthChangeEvent.signedIn, null));
+
+    expect(signOuts, 0);
   });
 }
