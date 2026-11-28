@@ -3,9 +3,9 @@
     "short_name": "Smart Crops",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFFDF7",
+    "theme_color": "#1F6B45",
+    "description": "Smart Crops by Agri Lynk - AI-assisted crop diagnosis, care calendar, and farm guidance.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
