@@ -38,9 +38,12 @@ class ScanQueueProvider extends ChangeNotifier {
 
   Future<void> initialize() async {
     await _loadQueuedCount();
-    _connectivitySubscription = Connectivity()
-        .onConnectivityChanged
-        .listen((results) {
+    // The queue belongs to the signed-in Farmer, so the count is read again
+    // whenever the account's data is (re)loaded.
+    service.addListener(_loadQueuedCount);
+    _connectivitySubscription = Connectivity().onConnectivityChanged.listen((
+      results,
+    ) {
       if (results.any((result) => result != ConnectivityResult.none)) {
         unawaited(processPending());
       }
@@ -49,6 +52,7 @@ class ScanQueueProvider extends ChangeNotifier {
 
   @override
   void dispose() {
+    service.removeListener(_loadQueuedCount);
     _connectivitySubscription?.cancel();
     super.dispose();
   }
@@ -61,10 +65,7 @@ class ScanQueueProvider extends ChangeNotifier {
     required String localImagePath,
     required String cropName,
   }) async {
-    await _queue.enqueue(
-      localImagePath: localImagePath,
-      cropName: cropName,
-    );
+    await _queue.enqueue(localImagePath: localImagePath, cropName: cropName);
     await _queue.processPending();
     await _loadQueuedCount();
     return true;
@@ -84,10 +85,11 @@ class ScanQueueProvider extends ChangeNotifier {
 
   Future<void> _loadQueuedCount() async {
     final items = await _queue.store.load();
-    _queuedCount = items.where((item) => item.status != QueuedScanStatus.completed).length;
+    _queuedCount = items
+        .where((item) => item.status != QueuedScanStatus.completed)
+        .length;
     notifyListeners();
   }
-
 }
 
 class _SupabaseStorageUploader implements ScanUploader {
@@ -104,7 +106,8 @@ class _SupabaseStorageUploader implements ScanUploader {
 
     final file = File(localImagePath);
     final extension = localImagePath.split('.').last.toLowerCase();
-    final objectName = '${session.user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
+    final objectName =
+        '${session.user.id}/${DateTime.now().millisecondsSinceEpoch}.$extension';
 
     final bytes = await file.readAsBytes();
     await Supabase.instance.client.storage
@@ -129,7 +132,11 @@ class _SmartCropsAnalyzer implements ScanAnalyzer {
   }) async {
     // Queued scans must wait for the real AI to come back; an offline demo
     // sample here would silently replace a real diagnosis.
-    final result = await service.performAiScan(imageUrl, cropName, allowOfflineDemo: false);
+    final result = await service.performAiScan(
+      imageUrl,
+      cropName,
+      allowOfflineDemo: false,
+    );
     if (result == null) {
       throw StateError('Analysis failed');
     }

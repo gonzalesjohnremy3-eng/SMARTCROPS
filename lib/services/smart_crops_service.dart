@@ -247,6 +247,7 @@ class SmartCropsService with ChangeNotifier {
     _userSelectedCrops = [];
     _scanHistory = [];
     _notifications = [];
+    _calendarEvents = [];
     notifyListeners();
   }
 

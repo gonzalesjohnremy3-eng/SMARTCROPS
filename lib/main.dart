@@ -71,7 +71,11 @@ Future<void> main() async {
     onSignedIn: () async {
       await smartCropsService.initializeUserData();
       await smartCropsService.startRealtimeNotifications();
+      // Agri Pro belongs to the account; without this the last Farmer's
+      // plan would carry over to whoever signs in next.
+      await agriProEntitlement.load();
     },
+    onSignedOut: agriProEntitlement.load,
   );
 
   final localeProvider = LocaleProvider(preference: languagePreference);
