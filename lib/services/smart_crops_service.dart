@@ -9,6 +9,7 @@ import '../models/app_models.dart';
 import 'farm_data_loader.dart';
 import 'farm_snapshot.dart';
 import 'service_data_cache_store.dart';
+import 'package:smart_crops/features/auth/domain/oauth_redirect.dart';
 
 /// How long the Farmer waits for the `scan-crop` function before the offline
 /// demo takes over.
@@ -428,7 +429,10 @@ class SmartCropsService with ChangeNotifier {
     try {
       return await _supabase.auth.signInWithOAuth(
         provider,
-        redirectTo: kIsWeb ? '${Uri.base.origin}/' : null,
+        redirectTo: oauthRedirectUrl(
+          isWeb: kIsWeb,
+          webOrigin: kIsWeb ? Uri.base.origin : null,
+        ),
       );
     } catch (e) {
       debugPrint('OAuth sign-in error: $e');

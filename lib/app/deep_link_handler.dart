@@ -46,20 +46,25 @@ class DeepLinkHandler {
   }
 
   void _handleUri(Uri uri) {
-    final path = _pathFromUri(uri);
+    final path = deepLinkPath(uri);
     if (path != null) {
       router.go(path);
     }
   }
+}
 
-  String? _pathFromUri(Uri uri) {
-    // smartcrops://scan/result/42 -> /scan/result/42
-    final segments = <String>[...uri.pathSegments];
-    if (segments.isEmpty) {
-      // smartcrops://home -> /home
-      final host = uri.host;
-      return host.isEmpty ? '/home' : '/$host';
-    }
-    return '/${segments.join('/')}';
+/// The page a deep link opens, or null when the link is not a page.
+String? deepLinkPath(Uri uri) {
+  // Google/Facebook sign-in returns here; supabase_flutter finishes it and the
+  // route guard then moves the Farmer on, so it must not be routed as a page.
+  if (uri.host == 'login-callback') return null;
+
+  // smartcrops://scan/result/42 -> /scan/result/42
+  final segments = <String>[...uri.pathSegments];
+  if (segments.isEmpty) {
+    // smartcrops://home -> /home
+    final host = uri.host;
+    return host.isEmpty ? '/home' : '/$host';
   }
+  return '/${segments.join('/')}';
 }
