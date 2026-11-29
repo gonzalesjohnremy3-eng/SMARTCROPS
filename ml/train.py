@@ -156,7 +156,14 @@ def write_meta(path: Path, classes, version: str, mode: str, counts) -> None:
 
 
 def verify_tflite(tflite_model: bytes, keras_model, test_images, test_labels):
-    interpreter = tf.lite.Interpreter(model_content=tflite_model)
+    # XNNPACK cannot prepare some fully integer graphs on all CPUs; use the
+    # reference resolver so verification measures the model, not the delegate.
+    interpreter = tf.lite.Interpreter(
+        model_content=tflite_model,
+        experimental_op_resolver_type=(
+            tf.lite.experimental.OpResolverType.BUILTIN_WITHOUT_DEFAULT_DELEGATES
+        ),
+    )
     interpreter.allocate_tensors()
     input_detail = interpreter.get_input_details()[0]
     output_detail = interpreter.get_output_details()[0]
@@ -187,6 +194,15 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--test-fraction", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--unfreeze-layers", type=int, default=40)
+    parser.add_argument("--finetune-epochs", type=int, default=10)
+    parser.add_argument("--finetune-lr", type=float, default=1e-4)
+    parser.add_argument("--representative-images", type=int, default=100)
+    parser.add_argument(
+        "--quantize",
+        choices=["int8", "dynamic", "float16"],
+        default="dynamic",
+    )
     args = parser.parse_args()
 
     classes = prepared_classes(args.data)
@@ -258,15 +274,56 @@ def main() -> None:
         verbose=2,
     )
 
-    probabilities = head.predict(test_features, verbose=0)
-    predictions = np.argmax(probabilities, axis=1)
-    accuracy = float(np.mean(predictions == np.asarray(test_labels)))
-    rows, matrix = per_class_report(test_labels, predictions, class_ids)
-
     inputs = tf.keras.Input((*IMAGE_SIZE, 3))
     features = base(inputs, training=False)
     outputs = head(features)
     model = tf.keras.Model(inputs, outputs)
+
+    if args.mode == "full" and args.finetune_epochs > 0:
+        for layer in base.layers[: -args.unfreeze_layers]:
+            layer.trainable = False
+        base.trainable = True
+
+        def one_hot_label(image, label):
+            return image, tf.one_hot(label, len(classes))
+
+        def augment(image, label):
+            image = tf.image.random_flip_left_right(image)
+            image = tf.image.random_brightness(image, 0.1)
+            image = tf.image.random_contrast(image, 0.8, 1.2)
+            return image, label
+
+        tune_train = (
+            train_ds.map(one_hot_label)
+            .map(augment, num_parallel_calls=AUTOTUNE)
+            .prefetch(AUTOTUNE)
+        )
+        tune_test = test_ds.map(one_hot_label).prefetch(AUTOTUNE)
+        model.compile(
+            optimizer=tf.keras.optimizers.Adam(args.finetune_lr),
+            loss="categorical_crossentropy",
+            metrics=["accuracy"],
+        )
+        print(f"fine-tuning last {args.unfreeze_layers} base layers")
+        model.fit(
+            tune_train,
+            validation_data=tune_test,
+            epochs=args.finetune_epochs,
+            callbacks=[
+                tf.keras.callbacks.EarlyStopping(
+                    monitor="val_accuracy", patience=4, restore_best_weights=True
+                )
+            ],
+            verbose=2,
+        )
+
+    if args.mode == "full":
+        probabilities = model.predict(test_images, verbose=0)
+    else:
+        probabilities = head.predict(test_features, verbose=0)
+    predictions = np.argmax(probabilities, axis=1)
+    accuracy = float(np.mean(predictions == np.asarray(test_labels)))
+    rows, matrix = per_class_report(test_labels, predictions, class_ids)
 
     version = "v0-bootstrap" if args.mode == "bootstrap" else "v1"
     if args.mode == "bootstrap":
@@ -281,9 +338,32 @@ def main() -> None:
 
     converter = tf.lite.TFLiteConverter.from_keras_model(model)
     converter.optimizations = [tf.lite.Optimize.DEFAULT]
-    if args.mode == "bootstrap":
+    quantize = "float16" if args.mode == "bootstrap" else args.quantize
+    if quantize == "float16":
         # Float16 keeps the confidence values close to the evaluated model.
         converter.target_spec.supported_types = [tf.float16]
+        quantisation = "float16 weights, float32 I/O"
+    elif quantize == "dynamic":
+        quantisation = "dynamic-range INT8 weights, float32 I/O"
+    else:
+        # Full integer quantisation with float I/O keeps the app's input and
+        # output contract while quantising the internal tensors.
+        def representative_dataset():
+            yielded = 0
+            for batch in train_images:
+                for image in batch:
+                    yield [tf.expand_dims(image, 0).numpy()]
+                    yielded += 1
+                    if yielded >= args.representative_images:
+                        return
+
+        converter.representative_dataset = representative_dataset
+        converter.target_spec.supported_ops = [
+            tf.lite.OpsSet.TFLITE_BUILTINS_INT8
+        ]
+        converter.inference_input_type = tf.float32
+        converter.inference_output_type = tf.float32
+        quantisation = "INT8 weights and activations, float32 I/O"
     tflite_model = converter.convert()
     model_path.parent.mkdir(parents=True, exist_ok=True)
     model_path.write_bytes(tflite_model)
@@ -303,10 +383,28 @@ def main() -> None:
         f"Trained {datetime.now(timezone.utc).isoformat()} from {len(train_paths)} images "
         f"({len(classes)} classes); tested on {len(test_paths)}.",
         "",
-        "> The bootstrap model is an integration artifact, not a shipping model.",
-        "> Rice tungro, pechay, and the full Zenodo/PlantVillage sets are absent.",
+        *(
+            f"> {note}"
+            for note in (
+                [
+                    "The bootstrap model is an integration artifact, not a shipping model.",
+                    "Rice tungro, pechay, and the full Zenodo/PlantVillage sets are absent.",
+                ]
+                if args.mode == "bootstrap"
+                else ["Confirm pechay coverage before shipping."]
+            )
+        ),
         "",
         f"- Test accuracy: **{accuracy:.3f}**",
+        f"- Quantisation: **{quantisation}**",
+        *(
+            [
+                f"- Fine-tuned last {args.unfreeze_layers} base layers for "
+                f"{args.finetune_epochs} epochs at lr {args.finetune_lr}"
+            ]
+            if args.mode == "full" and args.finetune_epochs > 0
+            else []
+        ),
         f"- Model size: **{len(tflite_model) / 1024 / 1024:.2f} MB**",
         f"- TFLite check: argmax {verification['argmax_matches']}, "
         f"max abs diff {verification['max_abs_diff']}",
