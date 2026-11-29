@@ -83,6 +83,7 @@ class ScanHistoryItem {
   final List<dynamic> recommendedActions;
   final DateTime scannedAt;
   final String source;
+  final String outcome;
 
   ScanHistoryItem({
     required this.id,
@@ -94,7 +95,10 @@ class ScanHistoryItem {
     required this.recommendedActions,
     required this.scannedAt,
     this.source = 'ai',
+    this.outcome = 'diagnosis',
   });
+
+  bool get isInconclusive => outcome == 'inconclusive';
 
   factory ScanHistoryItem.fromJson(Map<String, dynamic> json) {
     return ScanHistoryItem(
@@ -109,6 +113,7 @@ class ScanHistoryItem {
           ? DateTime.parse(json['scanned_at'])
           : DateTime.now(),
       source: (json['source'] ?? 'ai').toString(),
+      outcome: (json['outcome'] ?? 'diagnosis').toString(),
     );
   }
 
@@ -122,6 +127,7 @@ class ScanHistoryItem {
     'recommended_actions': recommendedActions,
     'scanned_at': scannedAt.toIso8601String(),
     'source': source,
+    'outcome': outcome,
   };
 }
 

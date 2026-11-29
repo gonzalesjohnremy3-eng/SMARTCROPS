@@ -22,8 +22,8 @@ class SmartCropsService with ChangeNotifier {
     SupabaseClient? supabase,
     ServiceDataCacheStore? cacheStore,
     FarmDataLoader? loader,
-  })  : _supabase = supabase ?? Supabase.instance.client,
-        _cacheStore = cacheStore ?? ServiceDataCacheStore() {
+  }) : _supabase = supabase ?? Supabase.instance.client,
+       _cacheStore = cacheStore ?? ServiceDataCacheStore() {
     _loader = loader ?? SupabaseFarmDataLoader(_supabase);
   }
 
@@ -53,7 +53,8 @@ class SmartCropsService with ChangeNotifier {
   String? get errorMessage => _errorMessage;
   DateTime? get lastUpdated => _lastUpdated;
 
-  int get unreadNotificationCount => _notifications.where((n) => !n.isRead).length;
+  int get unreadNotificationCount =>
+      _notifications.where((n) => !n.isRead).length;
 
   void _applySnapshot(FarmSnapshot snapshot) {
     _availableCrops = snapshot.availableCrops;
@@ -111,12 +112,17 @@ class SmartCropsService with ChangeNotifier {
     }
   }
 
-
-  Future<void> toggleCalendarEventCompletion(String eventId, bool isCompleted) async {
+  Future<void> toggleCalendarEventCompletion(
+    String eventId,
+    bool isCompleted,
+  ) async {
     final session = _supabase.auth.currentSession;
     if (session == null) return;
 
-    await _supabase.from('crop_calendar_events').update({'is_completed': isCompleted}).eq('id', eventId);
+    await _supabase
+        .from('crop_calendar_events')
+        .update({'is_completed': isCompleted})
+        .eq('id', eventId);
     await initializeUserData();
   }
 
@@ -124,7 +130,9 @@ class SmartCropsService with ChangeNotifier {
     final session = _supabase.auth.currentSession;
     if (session == null) throw StateError('Not signed in');
 
-    await _supabase.from('crop_calendar_events').insert(draft.toInsert(session.user.id));
+    await _supabase
+        .from('crop_calendar_events')
+        .insert(draft.toInsert(session.user.id));
     await initializeUserData();
   }
 
@@ -132,7 +140,10 @@ class SmartCropsService with ChangeNotifier {
     final session = _supabase.auth.currentSession;
     if (session == null) throw StateError('Not signed in');
 
-    await _supabase.from('crop_calendar_events').update(draft.toUpdate()).eq('id', eventId);
+    await _supabase
+        .from('crop_calendar_events')
+        .update(draft.toUpdate())
+        .eq('id', eventId);
     await initializeUserData();
   }
 
@@ -156,8 +167,11 @@ class SmartCropsService with ChangeNotifier {
   }
 
   Future<MerchantProduct?> fetchMerchantProductById(String productId) async {
-    final row =
-        await _supabase.from('merchant_products').select().eq('id', productId).maybeSingle();
+    final row = await _supabase
+        .from('merchant_products')
+        .select()
+        .eq('id', productId)
+        .maybeSingle();
     return row == null ? null : MerchantProduct.fromJson(row);
   }
 
@@ -166,7 +180,14 @@ class SmartCropsService with ChangeNotifier {
     await initializeUserData();
   }
 
-  Future<void> signUpWithEmail(String email, String password, String fullName, String farmName, String location, String? phoneNumber) async {
+  Future<void> signUpWithEmail(
+    String email,
+    String password,
+    String fullName,
+    String farmName,
+    String location,
+    String? phoneNumber,
+  ) async {
     final res = await _supabase.auth.signUp(
       email: email,
       password: password,
@@ -204,8 +225,9 @@ class SmartCropsService with ChangeNotifier {
             ),
             callback: (payload) {
               try {
-                final notification =
-                    AppNotification.fromJson(payload.newRecord);
+                final notification = AppNotification.fromJson(
+                  payload.newRecord,
+                );
                 _notifications = [notification, ..._notifications];
                 notifyListeners();
               } catch (_) {
@@ -253,17 +275,25 @@ class SmartCropsService with ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> updateProfile(String fullName, String farmName, String location, String? phoneNumber) async {
+  Future<void> updateProfile(
+    String fullName,
+    String farmName,
+    String location,
+    String? phoneNumber,
+  ) async {
     final session = _supabase.auth.currentSession;
     if (session == null) return;
     final userId = session.user.id;
 
-    await _supabase.from('profiles').update({
-      'full_name': fullName,
-      'farm_name': farmName,
-      'location': location,
-      'phone_number': phoneNumber,
-    }).eq('id', userId);
+    await _supabase
+        .from('profiles')
+        .update({
+          'full_name': fullName,
+          'farm_name': farmName,
+          'location': location,
+          'phone_number': phoneNumber,
+        })
+        .eq('id', userId);
 
     await initializeUserData();
   }
@@ -287,7 +317,10 @@ class SmartCropsService with ChangeNotifier {
     );
     final url =
         '${bucket.getPublicUrl(path)}?v=${DateTime.now().millisecondsSinceEpoch}';
-    await _supabase.from('profiles').update({'avatar_url': url}).eq('id', userId);
+    await _supabase
+        .from('profiles')
+        .update({'avatar_url': url})
+        .eq('id', userId);
 
     await initializeUserData();
   }
@@ -355,7 +388,9 @@ class SmartCropsService with ChangeNotifier {
             return scanItem;
           }
         }
-        debugPrint('AI Scan returned no usable result; demo fallback (demo=$allowOfflineDemo)');
+        debugPrint(
+          'AI Scan returned no usable result; demo fallback (demo=$allowOfflineDemo)',
+        );
       } catch (e) {
         debugPrint('AI Scan Edge Function failed: $e');
         aiUnavailable = scanFailureMeansUnavailable(e);
@@ -400,16 +435,80 @@ class SmartCropsService with ChangeNotifier {
     }
   }
 
+  /// Saves a scan produced by the bundled on-device model. Inconclusive
+  /// scans are recorded without a notification so the Farmer is not alerted
+  /// about a photo that named nothing.
+  Future<ScanHistoryItem?> saveLocalScan({
+    required String imageUrl,
+    required String cropName,
+    required String diseaseDetected,
+    required double confidenceScore,
+    required List<String> recommendedActions,
+    required String outcome,
+    bool notify = true,
+  }) async {
+    final session = _supabase.auth.currentSession;
+    if (session == null) return null;
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final inserted = await _supabase
+          .from('scan_history')
+          .insert({
+            'user_id': session.user.id,
+            'image_url': imageUrl,
+            'disease_detected': diseaseDetected,
+            'confidence_score': confidenceScore,
+            'common_crop': cropName,
+            'recommended_actions': recommendedActions,
+            'source': 'local_model',
+            'outcome': outcome,
+          })
+          .select()
+          .single();
+      final scanItem = ScanHistoryItem.fromJson(inserted);
+      _scanHistory.insert(0, scanItem);
+
+      if (notify) {
+        try {
+          await _supabase.from('notifications').insert({
+            'user_id': session.user.id,
+            'title': 'Scan Result: $diseaseDetected',
+            'message':
+                'Confidence: ${confidenceScore.round()}%. Tap to view recommended actions for $cropName.',
+            'scan_id': scanItem.id,
+            'is_read': false,
+          });
+        } catch (error) {
+          // The scan is saved; a missing notification must not hide it.
+          debugPrint('Local scan notification failed: $error');
+        }
+      }
+
+      await initializeUserData();
+      return scanItem;
+    } catch (error) {
+      debugPrint('Local scan save failed: $error');
+      return null;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> markNotificationAsRead(String notificationId) async {
-    await _supabase.from('notifications').update({'is_read': true}).eq('id', notificationId);
+    await _supabase
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('id', notificationId);
     await initializeUserData();
   }
 
   Future<void> signInWithPhoneOtp(String phoneNumber) async {
     try {
-      await _supabase.auth.signInWithOtp(
-        phone: phoneNumber,
-      );
+      await _supabase.auth.signInWithOtp(phone: phoneNumber);
     } catch (e) {
       debugPrint('Phone OTP send error: $e');
       rethrow;

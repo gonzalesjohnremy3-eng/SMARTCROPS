@@ -170,7 +170,11 @@ The separate CropCare design line was removed so the app has a single design sou
 | CropCare contracts removed | **[x]** | `test/cropcare/`, `test/design/cropcare_prototype_contract_test.dart` deleted |
 | Field Almanac remains the only design line | **[x]** | `design/prototypes/`, `design/prototypes/IMPLEMENTATION_MAP.md` |
 
-Current verification: flutter test (663 passing); flutter analyze (info-level lints, no errors); deno test (60 passing across scan-crop and send-campaign seams).
+Current verification: flutter test (677 passing); flutter analyze (info-level lints, no errors); deno test (60 passing across scan-crop and send-campaign seams).
+
+## On-device scan model (2026-11-29)
+
+`SCAN_ENGINE=local_ml` runs the bundled trained leaf classifier instead of calling the `scan-crop` edge function; the API path remains the default. The bootstrap model (`assets/models/crop_classifier_v0_bootstrap.tflite`) has 11 classes (rice, corn, tomato), 87.9% test accuracy, and is an integration artifact, not a shipping model. `ml/` holds the manifest, taxonomy generator, fetch and train scripts, and the evaluation report. Low-confidence or out-of-mask results become Inconclusive Scans: recorded in Health Log, excluded from statistics, with no notification and no confidence figure.
 
 ---
 

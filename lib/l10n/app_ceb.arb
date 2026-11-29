@@ -1019,5 +1019,8 @@
   "scanFollowUpTitle": "Susiha pag-usab ang {crop}: {diagnosis}",
   "scanResultLowConfidenceTitle": "Dili pa sigurado",
   "scanResultLowConfidenceBody": "Dili igo ka klaro ang litrato aron makasiguro. Pagkuha pag-usab sa kahayag sa adlaw, duol sa usa ka dahon.",
+  "scanInconclusiveTitle": "Wala pa masiguro",
+  "scanInconclusiveBody": "Dili igo ang katin-awan sa litrato aron hinganlan ang problema. Kuhaa pag-usab sa hayag nga lugar, duol sa naapektuhan nga dahon, o pangutan-a ang imong agricultural technologist.",
+  "scanInconclusiveBadge": "Wala pa masiguro",
   "scanResultScanAnother": "Pag-scan og laing tanom"
 }

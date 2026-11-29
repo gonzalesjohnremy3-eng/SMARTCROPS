@@ -43,6 +43,7 @@ class FakeAnalyzer implements ScanAnalyzer {
   Future<String> analyze({
     required String imageUrl,
     required String cropName,
+    String? localImagePath,
   }) async {
     calls++;
     return 'result-1';
@@ -82,10 +83,7 @@ void main() {
       clock: () => DateTime(2026, 11, 12, 8),
       idGenerator: () => 'scan-1',
     );
-    await queue.enqueue(
-      localImagePath: '/tmp/leaf.jpg',
-      cropName: 'Pechay',
-    );
+    await queue.enqueue(localImagePath: '/tmp/leaf.jpg', cropName: 'Pechay');
 
     await queue.processPending();
 
@@ -105,15 +103,9 @@ void main() {
       clock: () => DateTime(2026, 11, 12, 8),
       idGenerator: () => 'scan-1',
     );
-    await queue.enqueue(
-      localImagePath: '/tmp/leaf.jpg',
-      cropName: 'Pechay',
-    );
+    await queue.enqueue(localImagePath: '/tmp/leaf.jpg', cropName: 'Pechay');
 
-    await Future.wait([
-      queue.processPending(),
-      queue.processPending(),
-    ]);
+    await Future.wait([queue.processPending(), queue.processPending()]);
 
     expect(uploader.calls, 1);
     expect(store.items.single.status, QueuedScanStatus.completed);
@@ -130,16 +122,16 @@ void main() {
       clock: () => now,
       idGenerator: () => 'scan-1',
     );
-    await queue.enqueue(
-      localImagePath: '/tmp/leaf.jpg',
-      cropName: 'Pechay',
-    );
+    await queue.enqueue(localImagePath: '/tmp/leaf.jpg', cropName: 'Pechay');
 
     await queue.processPending();
 
     expect(store.items.single.status, QueuedScanStatus.failed);
     expect(store.items.single.attempts, 1);
-    expect(store.items.single.nextAttemptAt, now.add(const Duration(seconds: 30)));
+    expect(
+      store.items.single.nextAttemptAt,
+      now.add(const Duration(seconds: 30)),
+    );
     expect(store.items.single.failureReason, contains('offline'));
     expect(store.items.single.localImagePath, '/tmp/leaf.jpg');
     expect(store.items.single.isPermanentFailure, isFalse);
@@ -151,7 +143,10 @@ void main() {
     await queue.processPending();
     expect(uploader.calls, 2);
     expect(store.items.single.attempts, 2);
-    expect(store.items.single.nextAttemptAt, now.add(const Duration(minutes: 2)));
+    expect(
+      store.items.single.nextAttemptAt,
+      now.add(const Duration(minutes: 2)),
+    );
 
     now = now.add(const Duration(minutes: 2));
     await queue.processPending();
@@ -204,10 +199,7 @@ void main() {
       clock: () => DateTime(2026, 11, 12, 8),
       idGenerator: () => 'scan-1',
     );
-    await queue.enqueue(
-      localImagePath: '/tmp/leaf.jpg',
-      cropName: 'Pechay',
-    );
+    await queue.enqueue(localImagePath: '/tmp/leaf.jpg', cropName: 'Pechay');
 
     await queue.delete('scan-1');
 

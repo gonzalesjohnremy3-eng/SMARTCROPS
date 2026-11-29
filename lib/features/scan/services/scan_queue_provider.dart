@@ -4,9 +4,11 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../domain/scan_queue.dart';
+import 'scan_engine_factory.dart';
 import '../../../services/smart_crops_service.dart';
 
 class ScanQueueProvider extends ChangeNotifier {
@@ -20,7 +22,7 @@ class ScanQueueProvider extends ChangeNotifier {
     _queue = ScanQueue(
       store: store,
       uploader: uploader ?? _SupabaseStorageUploader(service),
-      analyzer: analyzer ?? _SmartCropsAnalyzer(service),
+      analyzer: analyzer ?? _ScanEngineAnalyzer(service),
       clock: clock,
     );
   }
@@ -120,8 +122,8 @@ class _SupabaseStorageUploader implements ScanUploader {
   }
 }
 
-class _SmartCropsAnalyzer implements ScanAnalyzer {
-  _SmartCropsAnalyzer(this.service);
+class _ScanEngineAnalyzer implements ScanAnalyzer {
+  _ScanEngineAnalyzer(this.service);
 
   final SmartCropsService service;
 
@@ -129,12 +131,14 @@ class _SmartCropsAnalyzer implements ScanAnalyzer {
   Future<String> analyze({
     required String imageUrl,
     required String cropName,
+    String? localImagePath,
   }) async {
-    // Queued scans must wait for the real AI to come back; an offline demo
-    // sample here would silently replace a real diagnosis.
-    final result = await service.performAiScan(
-      imageUrl,
-      cropName,
+    // Queued scans must wait for the real engine; an offline demo sample
+    // here would silently replace a real diagnosis.
+    final result = await scanEngineFor(service).scan(
+      image: XFile(localImagePath ?? imageUrl),
+      imageUrl: imageUrl,
+      cropName: cropName,
       allowOfflineDemo: false,
     );
     if (result == null) {

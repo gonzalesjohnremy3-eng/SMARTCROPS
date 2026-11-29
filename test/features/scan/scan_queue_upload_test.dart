@@ -34,6 +34,7 @@ class StubAnalyzer implements ScanAnalyzer {
   Future<String> analyze({
     required String imageUrl,
     required String cropName,
+    String? localImagePath,
   }) async => 'scan-1';
 }
 

@@ -1019,5 +1019,8 @@
   "scanFollowUpTitle": "Suriin muli ang {crop}: {diagnosis}",
   "scanResultLowConfidenceTitle": "Hindi pa sigurado",
   "scanResultLowConfidenceBody": "Hindi sapat ang linaw ng litrato para makasiguro. Kumuha muli sa liwanag ng araw, malapit sa isang dahon.",
+  "scanInconclusiveTitle": "Hindi pa sigurado",
+  "scanInconclusiveBody": "Hindi sapat ang linaw ng litrato para pangalanan ang problema. Kunan muli sa maliwanag na lugar, malapit sa apektadong dahon, o tanungin ang iyong agricultural technologist.",
+  "scanInconclusiveBadge": "Hindi pa sigurado",
   "scanResultScanAnother": "Mag-scan ng iba pang pananim"
 }

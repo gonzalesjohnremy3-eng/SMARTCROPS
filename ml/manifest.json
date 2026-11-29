@@ -1,0 +1,123 @@
+{
+  "version": 1,
+  "input": {
+    "width": 224,
+    "height": 224,
+    "preprocess": "mobilenet_v3",
+    "range": [-1, 1]
+  },
+  "thresholds": {
+    "min_probability": 0.6,
+    "min_margin": 0.15
+  },
+  "crops": {
+    "rice": ["rice", "palay"],
+    "corn": ["corn", "maize"],
+    "tomato": ["tomato"],
+    "pechay": ["pechay", "petchay", "pak choi", "bok choy"]
+  },
+  "classes": [
+    {
+      "id": "rice_blast",
+      "crop": "rice",
+      "diagnosis": "Rice Blast",
+      "knowledge": "Rice Blast",
+      "sources": {"rice_15817084": "blast"}
+    },
+    {
+      "id": "rice_brown_spot",
+      "crop": "rice",
+      "diagnosis": "Rice Brown Spot",
+      "knowledge": "Rice Brown Spot",
+      "sources": {"rice_15817084": "brown"}
+    },
+    {
+      "id": "rice_bacterial_leaf_blight",
+      "crop": "rice",
+      "diagnosis": "Bacterial Leaf Blight",
+      "knowledge": "Bacterial Leaf Blight",
+      "sources": {"rice_15817084": "bacterial"}
+    },
+    {
+      "id": "rice_tungro",
+      "crop": "rice",
+      "diagnosis": "Rice Tungro",
+      "knowledge": "Rice Tungro",
+      "sources": {"rice_17175416": "tungro"}
+    },
+    {
+      "id": "rice_healthy",
+      "crop": "rice",
+      "diagnosis": "Healthy crop",
+      "knowledge": "Healthy crop",
+      "sources": {"rice_17175416": "healthy"}
+    },
+    {
+      "id": "corn_northern_leaf_blight",
+      "crop": "corn",
+      "diagnosis": "Northern Corn Leaf Blight",
+      "knowledge": "Northern Corn Leaf Blight",
+      "sources": {"plantvillage": "Corn___Northern_Leaf_Blight"}
+    },
+    {
+      "id": "corn_common_rust",
+      "crop": "corn",
+      "diagnosis": "Common Rust",
+      "knowledge": "Common Rust",
+      "sources": {"plantvillage": "Corn___Common_rust"}
+    },
+    {
+      "id": "corn_gray_leaf_spot",
+      "crop": "corn",
+      "diagnosis": "Gray Leaf Spot",
+      "knowledge": "Gray Leaf Spot",
+      "sources": {"plantvillage": "Corn___Cercospora_leaf_spot Gray_leaf_spot"}
+    },
+    {
+      "id": "corn_healthy",
+      "crop": "corn",
+      "diagnosis": "Healthy crop",
+      "knowledge": "Healthy crop",
+      "sources": {"plantvillage": "Corn___healthy"}
+    },
+    {
+      "id": "tomato_early_blight",
+      "crop": "tomato",
+      "diagnosis": "Tomato Early Blight",
+      "knowledge": "Tomato Early Blight",
+      "sources": {"plantvillage": "Tomato___Early_blight"}
+    },
+    {
+      "id": "tomato_late_blight",
+      "crop": "tomato",
+      "diagnosis": "Tomato Late Blight",
+      "knowledge": "Tomato Late Blight",
+      "sources": {"plantvillage": "Tomato___Late_blight"}
+    },
+    {
+      "id": "tomato_healthy",
+      "crop": "tomato",
+      "diagnosis": "Healthy crop",
+      "knowledge": "Healthy crop",
+      "sources": {"plantvillage": "Tomato___healthy"}
+    },
+    {
+      "id": "pechay_healthy",
+      "crop": "pechay",
+      "diagnosis": "Healthy crop",
+      "knowledge": "Healthy crop",
+      "sources": {"pechay": "healthy"}
+    },
+    {
+      "id": "pechay_symptomatic",
+      "crop": "pechay",
+      "diagnosis": "Pechay symptoms detected",
+      "knowledge": "Pechay symptoms",
+      "sources": {"pechay": "symptomatic"}
+    }
+  ],
+  "notes": [
+    "Pechay is trained as healthy vs symptomatic until a disease-level pechay dataset is provided; it never names a pechay disease.",
+    "The Mendeley corn dataset labels one class 'Corn Leaf Blight'; the Colab run maps it to Northern Corn Leaf Blight as an assumption."
+  ]
+}

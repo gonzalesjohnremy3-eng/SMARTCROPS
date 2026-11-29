@@ -1,0 +1,50 @@
+{
+  "version": "v0-bootstrap",
+  "mode": "bootstrap",
+  "created_at": "2026-11-29T14:35:57.526531+00:00",
+  "input": {
+    "shape": [
+      1,
+      224,
+      224,
+      3
+    ],
+    "range": [
+      -1,
+      1
+    ]
+  },
+  "output": {
+    "shape": [
+      1,
+      11
+    ]
+  },
+  "num_classes": 11,
+  "classes": [
+    "rice_blast",
+    "rice_brown_spot",
+    "rice_bacterial_leaf_blight",
+    "rice_healthy",
+    "corn_northern_leaf_blight",
+    "corn_common_rust",
+    "corn_gray_leaf_spot",
+    "corn_healthy",
+    "tomato_early_blight",
+    "tomato_late_blight",
+    "tomato_healthy"
+  ],
+  "counts": {
+    "rice_blast": 48,
+    "rice_brown_spot": 48,
+    "rice_bacterial_leaf_blight": 48,
+    "rice_healthy": 48,
+    "corn_northern_leaf_blight": 48,
+    "corn_common_rust": 48,
+    "corn_gray_leaf_spot": 48,
+    "corn_healthy": 48,
+    "tomato_early_blight": 48,
+    "tomato_late_blight": 48,
+    "tomato_healthy": 48
+  }
+}

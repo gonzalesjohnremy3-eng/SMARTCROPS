@@ -417,10 +417,10 @@ class _ScanRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final (label, color, surface) = _severityStyle(
-      l10n,
-      diagnosisSeverity(scan.diseaseDetected),
-    );
+    final inconclusive = scan.isInconclusive;
+    final (label, color, surface) = inconclusive
+        ? (l10n.scanInconclusiveBadge, AppColors.textSecondary, AppColors.mist)
+        : _severityStyle(l10n, diagnosisSeverity(scan.diseaseDetected));
 
     return Material(
       color: selected ? AppColors.mist : Colors.transparent,
@@ -454,14 +454,20 @@ class _ScanRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      scan.diseaseDetected,
+                      inconclusive
+                          ? l10n.scanInconclusiveTitle
+                          : scan.diseaseDetected,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: AppColors.textPrimary,
                       ),
                     ),
                     Text(
-                      '${scan.confidenceScore.round()}% · '
-                      '${MaterialLocalizations.of(context).formatShortMonthDay(scan.scannedAt)}',
+                      inconclusive
+                          ? MaterialLocalizations.of(
+                              context,
+                            ).formatShortMonthDay(scan.scannedAt)
+                          : '${scan.confidenceScore.round()}% · '
+                                '${MaterialLocalizations.of(context).formatShortMonthDay(scan.scannedAt)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -514,10 +520,10 @@ class ScanDetailContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (label, color, surface) = _severityStyle(
-      l10n,
-      diagnosisSeverity(scan.diseaseDetected),
-    );
+    final inconclusive = scan.isInconclusive;
+    final (label, color, surface) = inconclusive
+        ? (l10n.scanInconclusiveBadge, AppColors.textSecondary, AppColors.mist)
+        : _severityStyle(l10n, diagnosisSeverity(scan.diseaseDetected));
     final loc = MaterialLocalizations.of(context);
 
     return SingleChildScrollView(
@@ -543,7 +549,9 @@ class ScanDetailContent extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.s1),
                   Text(
-                    scan.diseaseDetected,
+                    inconclusive
+                        ? l10n.scanInconclusiveTitle
+                        : scan.diseaseDetected,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontFamily: 'Fraunces',
                       color: AppColors.textPrimary,
@@ -567,12 +575,13 @@ class ScanDetailContent extends StatelessWidget {
                         color: color,
                         surface: AppColors.surfaceRaised,
                       ),
-                      Text(
-                        '${l10n.healthLogConfidence}: ${scan.confidenceScore.round()}%',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: AppColors.textSecondary,
+                      if (!inconclusive)
+                        Text(
+                          '${l10n.healthLogConfidence}: ${scan.confidenceScore.round()}%',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
                         ),
-                      ),
                       if (scan.source == demoScanSource)
                         _SeverityPill(
                           label: l10n.scanDemoBannerTitle,
@@ -585,49 +594,59 @@ class ScanDetailContent extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.s6),
-          Text(
-            l10n.scanResultTreatmentSteps,
-            style: theme.textTheme.titleLarge?.copyWith(
-              fontFamily: 'Fraunces',
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.s3),
-          for (var i = 0; i < scan.recommendedActions.length; i++)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.s3),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: AppSpacing.s6,
-                    height: AppSpacing.s6,
-                    alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: AppColors.mist,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${i + 1}',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.canopy,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.s3),
-                  Expanded(
-                    child: Text(
-                      '${scan.recommendedActions[i]}',
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
+          if (inconclusive) ...[
+            const SizedBox(height: AppSpacing.s4),
+            Text(
+              l10n.scanInconclusiveBody,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
               ),
             ),
+          ] else ...[
+            const SizedBox(height: AppSpacing.s6),
+            Text(
+              l10n.scanResultTreatmentSteps,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontFamily: 'Fraunces',
+                color: AppColors.textPrimary,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.s3),
+            for (var i = 0; i < scan.recommendedActions.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.s3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: AppSpacing.s6,
+                      height: AppSpacing.s6,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: AppColors.mist,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Text(
+                        '${i + 1}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: AppColors.canopy,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.s3),
+                    Expanded(
+                      child: Text(
+                        '${scan.recommendedActions[i]}',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );

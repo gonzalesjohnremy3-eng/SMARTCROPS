@@ -2722,6 +2722,24 @@ abstract class AppLocalizations {
   /// **'The photo wasn\'t clear enough for a confident answer. Retake it in daylight, close to one leaf.'**
   String get scanResultLowConfidenceBody;
 
+  /// Title when the on-device model cannot name a diagnosis
+  ///
+  /// In en, this message translates to:
+  /// **'Not sure yet'**
+  String get scanInconclusiveTitle;
+
+  /// Explains how to get a usable photo after an Inconclusive Scan
+  ///
+  /// In en, this message translates to:
+  /// **'This photo was not clear enough to name a problem. Retake it in good light, close to the affected leaf, or ask your agricultural technologist.'**
+  String get scanInconclusiveBody;
+
+  /// Health Log badge for an Inconclusive Scan
+  ///
+  /// In en, this message translates to:
+  /// **'Not sure yet'**
+  String get scanInconclusiveBadge;
+
   /// scanResultScanAnother
   ///
   /// In en, this message translates to:

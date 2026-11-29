@@ -15,6 +15,7 @@ import 'package:smart_crops/features/pro/services/agri_pro_entitlement.dart';
 import 'package:smart_crops/features/scan/domain/diagnosis_presenter.dart';
 import 'package:smart_crops/features/scan/domain/scan_quota.dart';
 import 'package:smart_crops/features/scan/domain/weekly_scan_window.dart';
+import 'package:smart_crops/features/scan/services/scan_engine_factory.dart';
 import 'package:smart_crops/features/scan/services/scan_queue_provider.dart';
 import 'package:smart_crops/l10n/app_localizations.dart';
 import 'package:smart_crops/services/smart_crops_service.dart';
@@ -92,7 +93,11 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
           .timeout(_uploadTimeout);
       debugPrint('scan: photo uploaded');
 
-      final result = await service.performAiScan(imageUrl, widget.cropName);
+      final result = await scanEngineFor(service).scan(
+        image: widget.imageFile,
+        imageUrl: imageUrl,
+        cropName: widget.cropName,
+      );
       debugPrint(
         'scan: analysis finished (${result == null ? 'failed' : 'ok'})',
       );
@@ -113,6 +118,7 @@ class _ScanReviewScreenState extends State<ScanReviewScreen> {
             .map((action) => action.toString())
             .toList(),
         isDemo: result.source == 'demo_offline',
+        isInconclusive: result.isInconclusive,
       );
 
       context.trackEvent('scan_analyzed', params: {'source': result.source});

@@ -106,6 +106,7 @@ abstract class ScanAnalyzer {
   Future<String> analyze({
     required String imageUrl,
     required String cropName,
+    String? localImagePath,
   });
 }
 
@@ -173,6 +174,7 @@ class ScanQueue {
           final resultId = await analyzer.analyze(
             imageUrl: imageUrl,
             cropName: item.cropName,
+            localImagePath: item.localImagePath,
           );
           items[index] = items[index].copyWith(
             status: QueuedScanStatus.completed,
@@ -186,9 +188,7 @@ class ScanQueue {
           items[index] = items[index].copyWith(
             status: QueuedScanStatus.failed,
             attempts: attempts,
-            nextAttemptAt: isPermanent
-                ? null
-                : now.add(_backoffFor(attempts)),
+            nextAttemptAt: isPermanent ? null : now.add(_backoffFor(attempts)),
             failureReason: error.toString(),
             isPermanentFailure: isPermanent,
           );

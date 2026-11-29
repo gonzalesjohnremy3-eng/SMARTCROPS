@@ -16,20 +16,24 @@ class HealthLogStatistics {
 }
 
 HealthLogStatistics healthLogStatistics(Iterable<ScanHistoryItem> scans) {
-  final realScans = scans.where((scan) => scan.source != demoScanSource).toList();
+  final realScans = scans
+      .where((scan) => scan.source != demoScanSource && !scan.isInconclusive)
+      .toList();
 
   return HealthLogStatistics(
     scans: realScans.length,
     healthy: realScans
         .where(
           (scan) =>
-              diagnosisSeverity(scan.diseaseDetected) == DiagnosisSeverity.healthy,
+              diagnosisSeverity(scan.diseaseDetected) ==
+              DiagnosisSeverity.healthy,
         )
         .length,
     atRisk: realScans
         .where(
           (scan) =>
-              diagnosisSeverity(scan.diseaseDetected) == DiagnosisSeverity.atRisk,
+              diagnosisSeverity(scan.diseaseDetected) ==
+              DiagnosisSeverity.atRisk,
         )
         .length,
   );

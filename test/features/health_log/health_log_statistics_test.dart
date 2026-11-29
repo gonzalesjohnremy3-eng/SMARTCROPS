@@ -6,9 +6,10 @@ import 'package:smart_crops/models/app_models.dart';
 ScanHistoryItem scan({
   required String disease,
   String source = 'ai',
+  String outcome = 'diagnosis',
 }) {
   return ScanHistoryItem(
-    id: '$source-$disease',
+    id: '$source-$disease-$outcome',
     userId: 'farmer-1',
     imageUrl: '',
     diseaseDetected: disease,
@@ -17,6 +18,7 @@ ScanHistoryItem scan({
     recommendedActions: const [],
     scannedAt: DateTime(2026, 11, 21),
     source: source,
+    outcome: outcome,
   );
 }
 
@@ -42,6 +44,20 @@ void main() {
     expect(stats.scans, 0);
     expect(stats.healthy, 0);
     expect(stats.atRisk, 0);
+  });
+
+  test('inconclusive scans are kept out of the season statistics', () {
+    final stats = healthLogStatistics([
+      scan(disease: 'Healthy'),
+      scan(
+        disease: 'Inconclusive',
+        source: 'local_model',
+        outcome: 'inconclusive',
+      ),
+    ]);
+
+    expect(stats.scans, 1);
+    expect(stats.healthy, 1);
   });
 
   test('real diagnoses are counted by severity', () {
