@@ -31,6 +31,19 @@ Sources for the bootstrap are the Hugging Face rice dataset and the GitHub Plant
 
 The full run adds rice tungro and pechay (healthy vs symptomatic) and trains on a larger set. It trains the head, then fine-tunes the last 40 base layers with flip/brightness/contrast augmentation at a low learning rate. The exported model uses dynamic-range INT8 weights with float32 I/O; `--quantize float16` or `--quantize int8` are available for comparison. Full INT8 activations are experimental: in local validation they changed confidence values substantially (argmax 5/8, max difference 0.69), so they are not the default. It writes `ml/out/crop_classifier_v1.tflite`, `labels_v1_model.json`, `model_meta_v1.json`, and `ml/eval_report.md`. To ship it, replace the bootstrap asset, point `kLocalModelAsset` in `lib/app/build_config.dart` at the new file, and re-check the thresholds against the new evaluation report. Pechay needs a manual export placed in `ml/data/raw/pechay/{healthy,symptomatic}/`. The Roboflow API key path is not automated yet.
 
+## Switching the app to v1
+
+Copy the Colab outputs into `assets/models/`, then select them at build time:
+
+```sh
+flutter run --dart-define=SCAN_ENGINE=local_ml \
+  --dart-define=SCAN_MODEL_ASSET=assets/models/crop_classifier_v1.tflite \
+  --dart-define=SCAN_LABELS_ASSET=assets/models/labels_v1_model.json \
+  --dart-define=SCAN_META_ASSET=assets/models/model_meta_v1.json
+```
+
+Thresholds are also build defines, in whole percentages: `SCAN_MIN_PROBABILITY_PERCENT` (default 60) and `SCAN_MIN_MARGIN_PERCENT` (default 15). After a full run writes `ml/out/eval_predictions.json`, `python ml/tune_thresholds.py` sweeps both values with the same crop mask as the app and prints a ready-to-use build command. Run Flutter tests with the same defines when checking a swapped model: the contract test reads these paths from build config.
+
 ## Contract
 
 `test/features/scan/scan_taxonomy_contract_test.dart` checks that the generated Dart taxonomy matches `labels_v1.json`, that the bootstrap labels are a subset of it, that the model metadata agrees with the labels, and that the bundled file is a TFLite flatbuffer. `test/features/scan/scan_decision_test.dart` covers the confidence, margin, and crop-mask rules without loading native libraries.

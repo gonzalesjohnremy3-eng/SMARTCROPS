@@ -325,6 +325,19 @@ def main() -> None:
     accuracy = float(np.mean(predictions == np.asarray(test_labels)))
     rows, matrix = per_class_report(test_labels, predictions, class_ids)
 
+    if args.mode == "full":
+        OUT.mkdir(parents=True, exist_ok=True)
+        (OUT / "eval_predictions.json").write_text(
+            json.dumps(
+                {
+                    "classes": class_ids,
+                    "labels": [int(value) for value in np.asarray(test_labels)],
+                    "probabilities": probabilities.tolist(),
+                }
+            ),
+            encoding="utf-8",
+        )
+
     version = "v0-bootstrap" if args.mode == "bootstrap" else "v1"
     if args.mode == "bootstrap":
         model_path = ASSETS / "crop_classifier_v0_bootstrap.tflite"

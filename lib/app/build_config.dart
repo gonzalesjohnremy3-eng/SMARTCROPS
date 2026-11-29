@@ -12,7 +12,29 @@ const String kScanEngine = String.fromEnvironment(
   'SCAN_ENGINE',
   defaultValue: 'api',
 );
+/// Model, labels and metadata can be swapped with dart-defines when a new
+/// model is trained; the bootstrap stays the default.
+const String kLocalModelAsset = String.fromEnvironment(
+  'SCAN_MODEL_ASSET',
+  defaultValue: 'assets/models/crop_classifier_v0_bootstrap.tflite',
+);
+const String kLocalLabelsAsset = String.fromEnvironment(
+  'SCAN_LABELS_ASSET',
+  defaultValue: 'assets/models/labels_v0_bootstrap.json',
+);
+const String kLocalMetaAsset = String.fromEnvironment(
+  'SCAN_META_ASSET',
+  defaultValue: 'assets/models/model_meta_v0_bootstrap.json',
+);
 
-const String kLocalModelAsset =
-    'assets/models/crop_classifier_v0_bootstrap.tflite';
-const String kLocalLabelsAsset = 'assets/models/labels_v0_bootstrap.json';
+/// Thresholds are whole percentages so they stay compile-time constants.
+const int kScanMinProbabilityPercent = int.fromEnvironment(
+  'SCAN_MIN_PROBABILITY_PERCENT',
+  defaultValue: 60,
+);
+const int kScanMinMarginPercent = int.fromEnvironment(
+  'SCAN_MIN_MARGIN_PERCENT',
+  defaultValue: 15,
+);
+const double kScanMinProbability = kScanMinProbabilityPercent / 100;
+const double kScanMinMargin = kScanMinMarginPercent / 100;
