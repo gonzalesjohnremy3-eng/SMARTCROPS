@@ -66,6 +66,14 @@ _Avoid_: Result, prediction, detection
 A clearly labeled example Diagnosis shown only when live analysis is unavailable; it never counts toward Health Log statistics.
 _Avoid_: Fake result, sample diagnosis, offline result
 
+**Inconclusive Scan**:
+A Scan that could not name a Diagnosis with enough confidence. It stays in the Health Log without a confidence figure, notification, or season statistics count.
+_Avoid_: Failed scan, unknown disease, low-confidence result
+
+**Local Model**:
+The trained model bundled with the app that analyses a Scan on the Farmer's device instead of sending it to a service.
+_Avoid_: On-device AI, offline model, TFLite model
+
 **Scan Result**:
 The screen and record that present a Diagnosis and its next steps.
 _Avoid_: Report, analysis page
