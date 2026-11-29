@@ -117,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
           .length,
       hasRecentAtRiskDiagnosis: service.scanHistory.any(
         (scan) =>
+            !scan.isInconclusive &&
             diagnosisSeverity(scan.diseaseDetected) == DiagnosisSeverity.atRisk,
       ),
       routineCareCount: service.calendarEvents
@@ -821,24 +822,29 @@ class _ScanRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final severity = diagnosisSeverity(scan.diseaseDetected);
-    final (label, color, surface) = switch (severity) {
-      DiagnosisSeverity.healthy => (
-        l10n.severityHealthy,
-        AppColors.statusHealthy,
-        AppColors.statusHealthySurface,
-      ),
-      DiagnosisSeverity.watch => (
-        l10n.severityWatch,
-        AppColors.palay,
-        AppColors.statusWarningSurface,
-      ),
-      DiagnosisSeverity.atRisk => (
-        l10n.severityAtRisk,
-        AppColors.clay,
-        AppColors.statusCriticalSurface,
-      ),
-    };
+    final inconclusive = scan.isInconclusive;
+    final name = inconclusive
+        ? l10n.scanInconclusiveTitle
+        : scan.diseaseDetected;
+    final (label, color, surface) = inconclusive
+        ? (l10n.scanInconclusiveBadge, AppColors.textSecondary, AppColors.mist)
+        : switch (diagnosisSeverity(scan.diseaseDetected)) {
+            DiagnosisSeverity.healthy => (
+              l10n.severityHealthy,
+              AppColors.statusHealthy,
+              AppColors.statusHealthySurface,
+            ),
+            DiagnosisSeverity.watch => (
+              l10n.severityWatch,
+              AppColors.palay,
+              AppColors.statusWarningSurface,
+            ),
+            DiagnosisSeverity.atRisk => (
+              l10n.severityAtRisk,
+              AppColors.clay,
+              AppColors.statusCriticalSurface,
+            ),
+          };
 
     return InkWell(
       onTap: () => context.push('/health-log'),
@@ -867,9 +873,11 @@ class _ScanRow extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    '${scan.diseaseDetected} · '
-                    '${scan.confidenceScore.round()}% · '
-                    '${_relativeDate(context, l10n)}',
+                    inconclusive
+                        ? '$name · ${_relativeDate(context, l10n)}'
+                        : '$name · '
+                              '${scan.confidenceScore.round()}% · '
+                              '${_relativeDate(context, l10n)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
                       fontFeatures: const [FontFeature.tabularFigures()],
