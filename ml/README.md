@@ -1,0 +1,28 @@
+# Scan model pipeline
+
+`ml/` builds the classifier used by the `local_ml` scan engine (ADR 0018). Nothing here runs at app launch; the app only reads the generated assets.
+
+## Commands
+
+```sh
+python ml/gen_taxonomy.py                       # manifest -> app taxonomy + labels_v1.json
+python ml/fetch_datasets.py --per-class 60      # bootstrap images into ml/data/prepared/
+python ml/train.py --mode bootstrap             # assets/models/crop_classifier_v0_bootstrap.tflite
+python ml/train.py --mode full                  # full model into ml/out/ (run this in Colab)
+```
+
+`ml/data/` and `ml/out/` are gitignored. The bootstrap model, its labels, and its metadata are checked in under `assets/models/`.
+
+## Bootstrap model
+
+The bootstrap is an integration artifact, not a shipping model. It has 11 classes (rice blast, brown spot, bacterial leaf blight, healthy; corn NCLB, common rust, gray leaf spot, healthy; tomato early and late blight, healthy). It uses MobileNetV3-Large ImageNet features with a trained head and float16 TFLite weights, about 5.8 MB. Test accuracy is 87.9%; see `ml/eval_report_bootstrap.md`. Rice tungro and pechay are absent, so those scans return Inconclusive until the full run.
+
+Sources for the bootstrap are the Hugging Face rice dataset and the GitHub PlantVillage mirror; see `ml/NOTICE.md`. Zenodo is too slow from a normal connection for a quick bootstrap.
+
+## Full model
+
+The full run adds rice tungro and pechay (healthy vs symptomatic) and trains on a larger set. It writes `ml/out/crop_classifier_v1.tflite`, `labels_v1_model.json`, `model_meta_v1.json`, and `ml/eval_report.md`. To ship it, replace the bootstrap asset, point `kLocalModelAsset` in `lib/app/build_config.dart` at the new file, and re-check the thresholds against the new evaluation report. Pechay needs a manual export placed in `ml/data/raw/pechay/{healthy,symptomatic}/`. The Roboflow API key path is not automated yet.
+
+## Contract
+
+`test/features/scan/scan_taxonomy_contract_test.dart` checks that the generated Dart taxonomy matches `labels_v1.json`, that the bootstrap labels are a subset of it, that the model metadata agrees with the labels, and that the bundled file is a TFLite flatbuffer. `test/features/scan/scan_decision_test.dart` covers the confidence, margin, and crop-mask rules without loading native libraries.
