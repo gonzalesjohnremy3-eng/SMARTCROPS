@@ -1,11 +1,14 @@
-"""Download a small, class-balanced bootstrap set into ml/data/prepared.
+"""Prepare class-balanced training images for the bootstrap or full model.
 
-Bootstrap sources (fast, no API key):
-  * Rice: huggingface.co/datasets/notnova/Rice_Leaf_Dataset (MIT)
+Sources:
+  * Bootstrap rice: huggingface.co/datasets/notnova/Rice_Leaf_Dataset (MIT)
+  * Full rice: Zenodo records 15817084 and 17175416 (CC BY 4.0)
   * Corn/tomato: github.com/spMohanty/PlantVillage-Dataset (CC BY-SA 3.0)
+  * Pechay: manual export in ml/data/raw/pechay/{healthy,symptomatic}
 
-The full run (ml/train.py --mode full) uses the larger Zenodo/TFDS sources
-described in ml/NOTICE.md and ml/README.md.
+Use --source full in Colab, where the Zenodo zips download quickly. Pass
+--remote-zenodo to extract selected images directly from Zenodo with HTTP
+ranges when the zips are not downloaded locally (slow outside Colab).
 """
 import argparse
 import json
@@ -13,13 +16,15 @@ import random
 import shutil
 import urllib.parse
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = json.loads((ROOT / "ml" / "manifest.json").read_text(encoding="utf-8"))
 PREPARED = ROOT / "ml" / "data" / "prepared"
-PECHAY = ROOT / "ml" / "data" / "raw" / "pechay"
+RAW = ROOT / "ml" / "data" / "raw"
+PECHAY = RAW / "pechay"
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 
 HF_REPO = "notnova/Rice_Leaf_Dataset"
@@ -27,9 +32,7 @@ HF_TREE = (
     "https://huggingface.co/api/datasets/"
     f"{HF_REPO}/tree/main/Dataset_clean_6class/train/{{folder}}"
 )
-HF_FILE = (
-    f"https://huggingface.co/datasets/{HF_REPO}/resolve/main/{{path}}"
-)
+HF_FILE = f"https://huggingface.co/datasets/{HF_REPO}/resolve/main/{{path}}"
 
 RICE_FOLDERS = {
     "rice_blast": "blast",
@@ -49,12 +52,41 @@ GITHUB_FOLDERS = {
     "tomato_healthy": "Tomato___healthy",
 }
 
+ZENODO_FILES = {
+    "rice_disease": (
+        "rice_15817084.zip",
+        "https://zenodo.org/api/records/15817084/files/"
+        "Rice%20Leaf%20Disease%20Dataset.zip/content",
+    ),
+    "rice_healthy": (
+        "rice_healthy.zip",
+        "https://zenodo.org/api/records/17175416/files/"
+        "ORYSA_healthy%20leaves.zip/content",
+    ),
+    "rice_tungro": (
+        "rice_tungro.zip",
+        "https://zenodo.org/api/records/17175416/files/"
+        "ORYSA_RTBV00_Tungro%20virus%20disease.zip/content",
+    ),
+}
+
+ZENODO_CLASSES = {
+    "rice_blast": ("rice_disease", ("leaf blast",)),
+    "rice_brown_spot": ("rice_disease", ("brown spot",)),
+    "rice_bacterial_leaf_blight": (
+        "rice_disease",
+        ("bacterial leaf blight",),
+    ),
+    "rice_healthy": ("rice_healthy", ()),
+    "rice_tungro": ("rice_tungro", ()),
+}
+
 PECHAY_FOLDERS = {
     "pechay_healthy": "healthy",
     "pechay_symptomatic": "symptomatic",
 }
 
-USER_AGENT = "smart-crops-bootstrap/1.0"
+USER_AGENT = "smart-crops-dataset/1.0"
 
 
 def get_json(url: str):
@@ -108,16 +140,14 @@ def github_urls(folder: str, limit: int, seed: int) -> list[tuple[str, str]]:
     return [(entry["download_url"], entry["name"]) for entry in files[:limit]]
 
 
-def already_downloaded(class_id: str, per_class: int) -> bool:
+def already_downloaded(class_id: str, limit: int) -> bool:
     folder = PREPARED / class_id
     if not folder.is_dir():
         return False
     count = sum(
-        1
-        for path in folder.iterdir()
-        if path.suffix.lower() in IMAGE_SUFFIXES
+        1 for path in folder.iterdir() if path.suffix.lower() in IMAGE_SUFFIXES
     )
-    return count >= per_class
+    return count >= limit
 
 
 def fetch_class(
@@ -140,6 +170,52 @@ def fetch_class(
         list(pool.map(fetch, pairs))
 
 
+def fetch_zenodo_class(
+    class_id: str,
+    limit: int,
+    seed: int,
+    remote: bool,
+) -> None:
+    """Extract capped images from one Zenodo zip or directly via HTTP ranges."""
+    key, keywords = ZENODO_CLASSES[class_id]
+    archive_name, url = ZENODO_FILES[key]
+    path = RAW / archive_name
+    if not remote and not path.is_file():
+        print(
+            f"skip {class_id} (missing {path}; download it in Colab "
+            "or pass --remote-zenodo)"
+        )
+        return
+    if already_downloaded(class_id, limit):
+        print(f"skip {class_id} (already prepared)")
+        return
+
+    if remote:
+        from remotezip import RemoteZip
+
+        archive = RemoteZip(url)
+    else:
+        archive = zipfile.ZipFile(path)
+
+    folder = PREPARED / class_id
+    folder.mkdir(parents=True, exist_ok=True)
+    with archive:
+        names = []
+        for name in archive.namelist():
+            if Path(name).suffix.lower() not in IMAGE_SUFFIXES:
+                continue
+            parent = str(Path(name).parent).lower()
+            if keywords and not any(word in parent for word in keywords):
+                continue
+            names.append(name)
+        random.Random(seed).shuffle(names)
+        selected = names[:limit]
+        print(f"extract {class_id}: {len(selected)} of {len(names)} images")
+        for index, name in enumerate(selected):
+            target = folder / f"{index:05d}_{Path(name).name}"
+            target.write_bytes(archive.read(name))
+
+
 def copy_pechay(per_class: int) -> None:
     for class_id, folder_name in PECHAY_FOLDERS.items():
         source = PECHAY / folder_name
@@ -160,22 +236,38 @@ def copy_pechay(per_class: int) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--source", choices=["bootstrap", "full"], default="bootstrap")
     parser.add_argument("--per-class", type=int, default=60)
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--remote-zenodo", action="store_true")
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args()
 
+    global PREPARED
+    if args.out is not None:
+        PREPARED = args.out.resolve()
     PREPARED.mkdir(parents=True, exist_ok=True)
     known = {entry["id"] for entry in MANIFEST["classes"]}
 
-    for index, (class_id, folder) in enumerate(RICE_FOLDERS.items()):
-        if class_id not in known:
-            continue
-        fetch_class(
-            class_id,
-            rice_urls(folder, args.per_class, args.seed + index),
-            args.workers,
-        )
+    if args.source == "full":
+        for index, class_id in enumerate(ZENODO_CLASSES):
+            if class_id in known:
+                fetch_zenodo_class(
+                    class_id,
+                    args.per_class,
+                    args.seed + index,
+                    args.remote_zenodo,
+                )
+    else:
+        for index, (class_id, folder) in enumerate(RICE_FOLDERS.items()):
+            if class_id not in known:
+                continue
+            fetch_class(
+                class_id,
+                rice_urls(folder, args.per_class, args.seed + index),
+                args.workers,
+            )
 
     for index, (class_id, folder) in enumerate(GITHUB_FOLDERS.items()):
         if class_id not in known:
