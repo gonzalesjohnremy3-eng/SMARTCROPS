@@ -30,20 +30,24 @@ class _StubLoader implements FarmDataLoader {
   }
 }
 
-FarmSnapshot _farmSnapshot({List<AppNotification> notifications = const []}) =>
-    FarmSnapshot(
-      profile: UserProfile(
-        id: 'u',
-        fullName: 'Maria Santos',
-        email: 'maria@example.com',
-      ),
-      availableCrops: [
-        CropItem(id: 't', cropName: 'Tomato', optimalConditions: const {}),
-      ],
-      userCrops: [
-        CropItem(id: 't', cropName: 'Tomato', optimalConditions: const {}),
-      ],
-      scanHistory: [
+FarmSnapshot _farmSnapshot({
+  List<AppNotification> notifications = const [],
+  List<ScanHistoryItem>? scans,
+}) => FarmSnapshot(
+  profile: UserProfile(
+    id: 'u',
+    fullName: 'Maria Santos',
+    email: 'maria@example.com',
+  ),
+  availableCrops: [
+    CropItem(id: 't', cropName: 'Tomato', optimalConditions: const {}),
+  ],
+  userCrops: [
+    CropItem(id: 't', cropName: 'Tomato', optimalConditions: const {}),
+  ],
+  scanHistory:
+      scans ??
+      [
         ScanHistoryItem(
           id: 's1',
           userId: 'u',
@@ -55,20 +59,20 @@ FarmSnapshot _farmSnapshot({List<AppNotification> notifications = const []}) =>
           scannedAt: DateTime(2026, 1, 1),
         ),
       ],
-      notifications: notifications,
-      calendarEvents: [
-        CropCalendarEvent(
-          id: 'e1',
-          userId: 'u',
-          eventTitle: 'Mulch the beds',
-          eventCategory: 'Nutrition',
-          scheduledDate: DateTime(2026, 1, 2),
-          isCompleted: false,
-          priority: 'Normal',
-        ),
-      ],
-      fetchedAt: DateTime(2026, 1, 1),
-    );
+  notifications: notifications,
+  calendarEvents: [
+    CropCalendarEvent(
+      id: 'e1',
+      userId: 'u',
+      eventTitle: 'Mulch the beds',
+      eventCategory: 'Nutrition',
+      scheduledDate: DateTime(2026, 1, 2),
+      isCompleted: false,
+      priority: 'Normal',
+    ),
+  ],
+  fetchedAt: DateTime(2026, 1, 1),
+);
 
 class _RecordingWeather extends WeatherService {
   _RecordingWeather({this.current});
@@ -356,6 +360,70 @@ void main() {
       reason: 'the fake critical advisory must not appear without data',
     );
   });
+
+  testWidgets(
+    'an inconclusive scan has no severity or confidence in the preview',
+    (tester) async {
+      final service = SmartCropsService(
+        loader: _StubLoader(
+          _farmSnapshot(
+            scans: [
+              ScanHistoryItem(
+                id: 's-inconclusive',
+                userId: 'u',
+                imageUrl: '',
+                diseaseDetected: 'Inconclusive',
+                confidenceScore: 0,
+                commonCrop: 'Rice',
+                recommendedActions: const [],
+                scannedAt: DateTime(2026, 1, 1),
+                source: 'local_model',
+                outcome: 'inconclusive',
+              ),
+            ],
+          ),
+        ),
+      );
+      await service.initializeUserData();
+      await tester.binding.setSurfaceSize(const Size(500, 2000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<WeatherService>(
+              create: (_) => _RecordingWeather(),
+            ),
+            ChangeNotifierProvider.value(value: service),
+          ],
+          child: MaterialApp(
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            supportedLocales: const [Locale('en'), Locale('tl'), Locale('ceb')],
+            home: const HomeScreen(
+              briefingFacts: BriefingFacts(
+                hasCriticalWeather: false,
+                overdueTaskCount: 0,
+                hasRecentAtRiskDiagnosis: false,
+                routineCareCount: 1,
+                hasCrops: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Not sure yet'), findsOneWidget);
+      expect(find.textContaining('Not sure yet ·'), findsOneWidget);
+      expect(find.text('Watch'), findsNothing);
+      expect(find.textContaining('0%'), findsNothing);
+    },
+  );
 
   Future<void> pumpWithService(
     WidgetTester tester,
