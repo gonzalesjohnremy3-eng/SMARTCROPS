@@ -1694,6 +1694,18 @@
   "@scanResultLowConfidenceBody": {
     "description": "scanResultLowConfidenceBody"
   },
+  "scanInconclusiveTitle": "Not sure yet",
+  "@scanInconclusiveTitle": {
+    "description": "Title when the on-device model cannot name a diagnosis"
+  },
+  "scanInconclusiveBody": "This photo was not clear enough to name a problem. Retake it in good light, close to the affected leaf, or ask your agricultural technologist.",
+  "@scanInconclusiveBody": {
+    "description": "Explains how to get a usable photo after an Inconclusive Scan"
+  },
+  "scanInconclusiveBadge": "Not sure yet",
+  "@scanInconclusiveBadge": {
+    "description": "Health Log badge for an Inconclusive Scan"
+  },
   "scanResultScanAnother": "Scan another crop",
   "@scanResultScanAnother": {
     "description": "scanResultScanAnother"

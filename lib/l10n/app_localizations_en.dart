@@ -1433,5 +1433,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'The photo wasn\'t clear enough for a confident answer. Retake it in daylight, close to one leaf.';
 
   @override
+  String get scanInconclusiveTitle => 'Not sure yet';
+
+  @override
+  String get scanInconclusiveBody =>
+      'This photo was not clear enough to name a problem. Retake it in good light, close to the affected leaf, or ask your agricultural technologist.';
+
+  @override
+  String get scanInconclusiveBadge => 'Not sure yet';
+
+  @override
   String get scanResultScanAnother => 'Scan another crop';
 }

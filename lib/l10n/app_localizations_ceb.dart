@@ -1455,5 +1455,15 @@ class AppLocalizationsCeb extends AppLocalizations {
       'Dili igo ka klaro ang litrato aron makasiguro. Pagkuha pag-usab sa kahayag sa adlaw, duol sa usa ka dahon.';
 
   @override
+  String get scanInconclusiveTitle => 'Wala pa masiguro';
+
+  @override
+  String get scanInconclusiveBody =>
+      'Dili igo ang katin-awan sa litrato aron hinganlan ang problema. Kuhaa pag-usab sa hayag nga lugar, duol sa naapektuhan nga dahon, o pangutan-a ang imong agricultural technologist.';
+
+  @override
+  String get scanInconclusiveBadge => 'Wala pa masiguro';
+
+  @override
   String get scanResultScanAnother => 'Pag-scan og laing tanom';
 }

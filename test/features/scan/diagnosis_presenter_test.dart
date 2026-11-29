@@ -52,6 +52,23 @@ void main() {
     expect(view.allowPartnerOffers, isTrue);
   });
 
+  test('an inconclusive scan asks for a retake and offers no treatment', () {
+    final view = presentDiagnosis(
+      const DiagnosisInput(
+        diseaseDetected: 'Inconclusive',
+        confidenceScore: 0,
+        commonCrop: 'Rice',
+        recommendedActions: [],
+        isInconclusive: true,
+      ),
+    );
+
+    expect(view.isInconclusive, isTrue);
+    expect(view.showRetakePrimary, isTrue);
+    expect(view.allowPartnerOffers, isFalse);
+    expect(view.treatmentSteps, isEmpty);
+  });
+
   test('treatment steps preserve their order and cannot be mutated', () {
     final steps = ['Step one', 'Step two', 'Step three'];
     final view = presentDiagnosis(

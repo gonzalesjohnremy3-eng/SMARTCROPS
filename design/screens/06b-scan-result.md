@@ -4,7 +4,7 @@
 
 **Purpose:** Tell the Farmer what is wrong with the crop, how sure Smart Crops is, and exactly what to do now, then help them put that work on the Field Calendar.
 
-**Primary action:** Add to Field Calendar. When confidence is low, Retake in better light becomes the primary action instead.
+**Primary action:** Add to Field Calendar. When confidence is low or the scan is inconclusive, Retake in better light becomes the primary action instead.
 
 ## Layout
 
@@ -35,4 +35,6 @@ Removed:
 
 ## States
 
-healthy · watch · at risk · low confidence · demo · partner offers on or off · 200% text.
+healthy · watch · at risk · low confidence · inconclusive · demo · partner offers on or off · 200% text.
+
+An inconclusive scan shows "Not sure yet" instead of a diagnosis: no severity pill, no confidence meter, no share, no treatment steps, no learning rows, and no partner offers. Its notice explains how to retake; the primary action is Retake in better light.

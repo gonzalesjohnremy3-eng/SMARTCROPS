@@ -9,6 +9,7 @@ class DiagnosisInput {
     required this.commonCrop,
     required this.recommendedActions,
     this.isDemo = false,
+    this.isInconclusive = false,
   });
 
   final String diseaseDetected;
@@ -16,6 +17,7 @@ class DiagnosisInput {
   final String commonCrop;
   final List<String> recommendedActions;
   final bool isDemo;
+  final bool isInconclusive;
 }
 
 class DiagnosisView {
@@ -30,6 +32,7 @@ class DiagnosisView {
     required this.allowPartnerOffers,
     required this.treatmentSteps,
     required this.isDemo,
+    required this.isInconclusive,
   });
 
   final String diagnosis;
@@ -42,6 +45,7 @@ class DiagnosisView {
   final bool allowPartnerOffers;
   final List<String> treatmentSteps;
   final bool isDemo;
+  final bool isInconclusive;
 }
 
 DiagnosisView presentDiagnosis(DiagnosisInput input) {
@@ -56,11 +60,16 @@ DiagnosisView presentDiagnosis(DiagnosisInput input) {
     confidenceBand: band,
     confidencePercent: confidence,
     confidenceExplanationKey: 'scan.confidence.${band.name}',
-    showRetakePrimary: band == ConfidenceBand.low,
+    showRetakePrimary: input.isInconclusive || band == ConfidenceBand.low,
     allowPartnerOffers:
-        band != ConfidenceBand.low && severity != DiagnosisSeverity.healthy,
-    treatmentSteps: List.unmodifiable(input.recommendedActions),
+        !input.isInconclusive &&
+        band != ConfidenceBand.low &&
+        severity != DiagnosisSeverity.healthy,
+    treatmentSteps: input.isInconclusive
+        ? const []
+        : List.unmodifiable(input.recommendedActions),
     isDemo: input.isDemo,
+    isInconclusive: input.isInconclusive,
   );
 }
 

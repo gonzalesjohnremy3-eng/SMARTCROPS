@@ -1,3 +1,8 @@
+# Local ML datasets and training output (large, reproducible via ml/fetch_datasets.py)
+ml/data/
+ml/out/
+__pycache__/
+
 # Miscellaneous
 *.class
 *.log

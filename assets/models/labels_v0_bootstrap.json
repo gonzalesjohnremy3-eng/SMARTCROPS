@@ -1,0 +1,68 @@
+[
+  {
+    "id": "rice_blast",
+    "crop": "rice",
+    "diagnosis": "Rice Blast",
+    "knowledge": "Rice Blast"
+  },
+  {
+    "id": "rice_brown_spot",
+    "crop": "rice",
+    "diagnosis": "Rice Brown Spot",
+    "knowledge": "Rice Brown Spot"
+  },
+  {
+    "id": "rice_bacterial_leaf_blight",
+    "crop": "rice",
+    "diagnosis": "Bacterial Leaf Blight",
+    "knowledge": "Bacterial Leaf Blight"
+  },
+  {
+    "id": "rice_healthy",
+    "crop": "rice",
+    "diagnosis": "Healthy crop",
+    "knowledge": "Healthy crop"
+  },
+  {
+    "id": "corn_northern_leaf_blight",
+    "crop": "corn",
+    "diagnosis": "Northern Corn Leaf Blight",
+    "knowledge": "Northern Corn Leaf Blight"
+  },
+  {
+    "id": "corn_common_rust",
+    "crop": "corn",
+    "diagnosis": "Common Rust",
+    "knowledge": "Common Rust"
+  },
+  {
+    "id": "corn_gray_leaf_spot",
+    "crop": "corn",
+    "diagnosis": "Gray Leaf Spot",
+    "knowledge": "Gray Leaf Spot"
+  },
+  {
+    "id": "corn_healthy",
+    "crop": "corn",
+    "diagnosis": "Healthy crop",
+    "knowledge": "Healthy crop"
+  },
+  {
+    "id": "tomato_early_blight",
+    "crop": "tomato",
+    "diagnosis": "Tomato Early Blight",
+    "knowledge": "Tomato Early Blight"
+  },
+  {
+    "id": "tomato_late_blight",
+    "crop": "tomato",
+    "diagnosis": "Tomato Late Blight",
+    "knowledge": "Tomato Late Blight"
+  },
+  {
+    "id": "tomato_healthy",
+    "crop": "tomato",
+    "diagnosis": "Healthy crop",
+    "knowledge": "Healthy crop"
+  }
+]

@@ -1459,5 +1459,15 @@ class AppLocalizationsTl extends AppLocalizations {
       'Hindi sapat ang linaw ng litrato para makasiguro. Kumuha muli sa liwanag ng araw, malapit sa isang dahon.';
 
   @override
+  String get scanInconclusiveTitle => 'Hindi pa sigurado';
+
+  @override
+  String get scanInconclusiveBody =>
+      'Hindi sapat ang linaw ng litrato para pangalanan ang problema. Kunan muli sa maliwanag na lugar, malapit sa apektadong dahon, o tanungin ang iyong agricultural technologist.';
+
+  @override
+  String get scanInconclusiveBadge => 'Hindi pa sigurado';
+
+  @override
   String get scanResultScanAnother => 'Mag-scan ng iba pang pananim';
 }

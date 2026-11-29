@@ -55,7 +55,10 @@ const _genericDetails = DiagnosisDetails(
 
 const _healthyDetails = DiagnosisDetails(
   cause: 'No pathogen detected in the sample.',
-  symptoms: ['Uniform green foliage with no lesions', 'Normal growth and vigor'],
+  symptoms: [
+    'Uniform green foliage with no lesions',
+    'Normal growth and vigor',
+  ],
   immediateActions: [
     'Keep the current watering, spacing, and fertilization schedule',
     'Scout twice a week anyway; early detection is the cheapest control',
@@ -204,6 +207,58 @@ const _entries = <_KnowledgeEntry>[
     ),
   ),
   _KnowledgeEntry(
+    label: 'Common Rust',
+    keywords: ['common rust', 'rust'],
+    crops: ['corn', 'maize'],
+    details: DiagnosisDetails(
+      cause:
+          'Puccinia sorghi (fungus); wind-borne spores spread fastest with cool nights, dew, and warm days.',
+      symptoms: [
+        'Small oval reddish-brown pustules on both leaf surfaces',
+        'Pustules burst and release powdery rust-colored spores',
+        'Heavy infection yellows and dries leaves before grain fill',
+      ],
+      immediateActions: [
+        'Remove severely infected leaves where practical',
+        'Avoid excess nitrogen that pushes soft, susceptible growth',
+        'Note hybrid resistance for the next planting',
+      ],
+      prevention: [
+        'Plant rust-resistant hybrids',
+        'Avoid late planting that meets high spore pressure',
+        'Rotate and manage crop residue',
+      ],
+      expertNote:
+          'Fungicide usually pays only on susceptible hybrids before pustules spread; consult your technologist.',
+    ),
+  ),
+  _KnowledgeEntry(
+    label: 'Gray Leaf Spot',
+    keywords: ['gray leaf spot', 'grey leaf spot', 'cercospora'],
+    crops: ['corn', 'maize'],
+    details: DiagnosisDetails(
+      cause:
+          'Cercospora zeae-maydis (fungus); survives in corn residue and spreads in warm, humid weather.',
+      symptoms: [
+        'Rectangular gray-to-brown lesions running between veins',
+        'Lesions start on lower leaves and climb the canopy',
+        'Heavy infection blights leaves before grain fill',
+      ],
+      immediateActions: [
+        'Improve airflow by thinning overly dense rows',
+        'Avoid overhead irrigation late in the day',
+        'Plan residue management after harvest',
+      ],
+      prevention: [
+        'Plant resistant hybrids',
+        'Rotate with non-grass crops',
+        'Till or remove corn residue where the disease recurs',
+      ],
+      expertNote:
+          'Scout lower leaves from tasseling; fungicide timing matters, consult your technologist.',
+    ),
+  ),
+  _KnowledgeEntry(
     label: 'Common Corn Smut',
     keywords: ['common smut', 'corn smut', 'cuitlacoche'],
     crops: ['corn', 'maize'],
@@ -315,7 +370,13 @@ const _entries = <_KnowledgeEntry>[
   ),
   _KnowledgeEntry(
     label: 'Tomato Yellow Leaf Curl Virus',
-    keywords: ['tobacco mosaic', 'cucumber mosaic', 'tomato mosaic', 'mosaic virus', 'yellow leaf curl'],
+    keywords: [
+      'tobacco mosaic',
+      'cucumber mosaic',
+      'tomato mosaic',
+      'mosaic virus',
+      'yellow leaf curl',
+    ],
     crops: ['tomato', 'eggplant', 'pechay'],
     details: DiagnosisDetails(
       cause:
@@ -608,11 +669,15 @@ const _entries = <_KnowledgeEntry>[
   ),
   _KnowledgeEntry(
     label: 'Coconut Lethal Yellowing',
-    keywords: ['lethal yellowing', 'lethal wilt', 'marchitez sorpresiva', 'phytoplasma'],
+    keywords: [
+      'lethal yellowing',
+      'lethal wilt',
+      'marchitez sorpresiva',
+      'phytoplasma',
+    ],
     crops: ['coconut'],
     details: DiagnosisDetails(
-      cause:
-          'Phytoplasma transmitted by leafhoppers Myndus crudus. No cure.',
+      cause: 'Phytoplasma transmitted by leafhoppers Myndus crudus. No cure.',
       symptoms: [
         'Premature nut drop while nuts are still small',
         'Yellowing of fronds beginning with the oldest leaves',
@@ -700,7 +765,8 @@ DiagnosisDetails knowledgeFor({
 
   // 1) Crop-scoped match (best quality).
   for (final entry in _entries) {
-    if (_cropMatches(entry.crops, cropName) && _keywordMatches(entry.keywords, text)) {
+    if (_cropMatches(entry.crops, cropName) &&
+        _keywordMatches(entry.keywords, text)) {
       return entry.details;
     }
   }

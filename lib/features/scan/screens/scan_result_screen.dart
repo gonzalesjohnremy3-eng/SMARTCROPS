@@ -70,19 +70,27 @@ class ScanResultScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: AppSpacing.s4),
                       ],
-                      if (view.showRetakePrimary) ...[
+                      if (view.isInconclusive) ...[
                         _Notice(
-                          icon: Icons.center_focus_weak_rounded,
-                          title: l10n.scanResultLowConfidenceTitle,
-                          body: l10n.scanResultLowConfidenceBody,
+                          icon: Icons.help_outline_rounded,
+                          title: l10n.scanInconclusiveTitle,
+                          body: l10n.scanInconclusiveBody,
                         ),
-                        const SizedBox(height: AppSpacing.s4),
+                      ] else ...[
+                        if (view.showRetakePrimary) ...[
+                          _Notice(
+                            icon: Icons.center_focus_weak_rounded,
+                            title: l10n.scanResultLowConfidenceTitle,
+                            body: l10n.scanResultLowConfidenceBody,
+                          ),
+                          const SizedBox(height: AppSpacing.s4),
+                        ],
+                        _SectionTitle(l10n.scanResultTreatmentSteps),
+                        _Steps(steps: view.treatmentSteps),
+                        const SizedBox(height: AppSpacing.s8),
+                        _SectionTitle(l10n.scanResultLearnMore),
+                        _LearnMore(details: details),
                       ],
-                      _SectionTitle(l10n.scanResultTreatmentSteps),
-                      _Steps(steps: view.treatmentSteps),
-                      const SizedBox(height: AppSpacing.s8),
-                      _SectionTitle(l10n.scanResultLearnMore),
-                      _LearnMore(details: details),
                     ],
                   ),
                 ),
@@ -147,7 +155,13 @@ class _VerdictHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final style = _styleFor(view.severity);
+    final style = view.isInconclusive
+        ? (
+            accent: AppColors.canopy,
+            surface: AppColors.statusWarningSurface,
+            onAccent: AppColors.forestInk,
+          )
+        : _styleFor(view.severity);
     final severityLabel = switch (view.severity) {
       DiagnosisSeverity.healthy => l10n.severityHealthy,
       DiagnosisSeverity.watch => l10n.severityWatch,
@@ -185,18 +199,19 @@ class _VerdictHeader extends StatelessWidget {
                     color: AppColors.textPrimary,
                   ),
                   const Spacer(),
-                  IconButton(
-                    tooltip: l10n.scanResultShare,
-                    onPressed: () {
-                      context.trackEvent('diagnosis_shared');
-                      Share.share(
-                        '${view.crop}: ${view.diagnosis} ($percent%)\n'
-                        '${view.treatmentSteps.map((step) => '• $step').join('\n')}',
-                      );
-                    },
-                    icon: const Icon(Icons.ios_share_rounded),
-                    color: AppColors.textPrimary,
-                  ),
+                  if (!view.isInconclusive)
+                    IconButton(
+                      tooltip: l10n.scanResultShare,
+                      onPressed: () {
+                        context.trackEvent('diagnosis_shared');
+                        Share.share(
+                          '${view.crop}: ${view.diagnosis} ($percent%)\n'
+                          '${view.treatmentSteps.map((step) => '• $step').join('\n')}',
+                        );
+                      },
+                      icon: const Icon(Icons.ios_share_rounded),
+                      color: AppColors.textPrimary,
+                    ),
                 ],
               ),
               Padding(
@@ -212,7 +227,9 @@ class _VerdictHeader extends StatelessWidget {
                     ),
                     const SizedBox(height: AppSpacing.s1),
                     Text(
-                      view.diagnosis,
+                      view.isInconclusive
+                          ? l10n.scanInconclusiveTitle
+                          : view.diagnosis,
                       style: theme.textTheme.displayLarge?.copyWith(
                         color: AppColors.textPrimary,
                         height: 1.05,
@@ -221,64 +238,68 @@ class _VerdictHeader extends StatelessWidget {
                             .toDouble(),
                       ),
                     ),
-                    const SizedBox(height: AppSpacing.s5),
-                    Wrap(
-                      spacing: AppSpacing.s4,
-                      runSpacing: AppSpacing.s3,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: style.accent,
-                            borderRadius: BorderRadius.circular(AppRadius.pill),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.s3,
-                              vertical: AppSpacing.s1 + 2,
-                            ),
-                            child: Text(
-                              severityLabel,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: style.onAccent,
+                    if (!view.isInconclusive) ...[
+                      const SizedBox(height: AppSpacing.s5),
+                      Wrap(
+                        spacing: AppSpacing.s4,
+                        runSpacing: AppSpacing.s3,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: style.accent,
+                              borderRadius: BorderRadius.circular(
+                                AppRadius.pill,
                               ),
                             ),
-                          ),
-                        ),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 220),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                '${l10n.scanResultConfidence} · '
-                                '$bandLabel · $percent%',
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.s3,
+                                vertical: AppSpacing.s1 + 2,
+                              ),
+                              child: Text(
+                                severityLabel,
                                 style: theme.textTheme.labelMedium?.copyWith(
-                                  color: AppColors.textPrimary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                  color: style.onAccent,
                                 ),
                               ),
-                              const SizedBox(height: AppSpacing.s1 + 2),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  AppRadius.pill,
-                                ),
-                                child: LinearProgressIndicator(
-                                  value: percent / 100,
-                                  minHeight: AppSpacing.s1 + 2,
-                                  color: style.accent,
-                                  backgroundColor: AppColors.textPrimary
-                                      .withValues(alpha: 0.08),
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 220),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '${l10n.scanResultConfidence} · '
+                                  '$bandLabel · $percent%',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: AppColors.textPrimary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.s1 + 2),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
+                                  child: LinearProgressIndicator(
+                                    value: percent / 100,
+                                    minHeight: AppSpacing.s1 + 2,
+                                    color: style.accent,
+                                    backgroundColor: AppColors.textPrimary
+                                        .withValues(alpha: 0.08),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
