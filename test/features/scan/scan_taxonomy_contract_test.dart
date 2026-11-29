@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_crops/app/build_config.dart';
 import 'package:smart_crops/features/scan/domain/diagnosis_knowledge_base.dart';
 import 'package:smart_crops/features/scan/domain/scan_taxonomy.g.dart';
 
@@ -18,8 +19,8 @@ void main() {
     );
   });
 
-  test('the bootstrap labels are a subset of the taxonomy', () {
-    final bootstrap = _labels('assets/models/labels_v0_bootstrap.json');
+  test('the bundled labels are a subset of the taxonomy', () {
+    final bootstrap = _labels(kLocalLabelsAsset);
     final known = scanTaxonomy.map((entry) => entry.id).toSet();
 
     for (final entry in bootstrap) {
@@ -27,14 +28,10 @@ void main() {
     }
   });
 
-  test('the bootstrap model agrees with its labels and meta', () {
-    final bootstrap = _labels('assets/models/labels_v0_bootstrap.json');
+  test('the bundled model agrees with its labels and meta', () {
+    final bootstrap = _labels(kLocalLabelsAsset);
     final meta =
-        jsonDecode(
-              File(
-                'assets/models/model_meta_v0_bootstrap.json',
-              ).readAsStringSync(),
-            )
+        jsonDecode(File(kLocalMetaAsset).readAsStringSync())
             as Map<String, dynamic>;
 
     expect(meta['num_classes'], bootstrap.length);
@@ -43,9 +40,7 @@ void main() {
   });
 
   test('the bundled model is a TFLite flatbuffer', () {
-    final bytes = File(
-      'assets/models/crop_classifier_v0_bootstrap.tflite',
-    ).readAsBytesSync();
+    final bytes = File(kLocalModelAsset).readAsBytesSync();
 
     expect(bytes.length, greaterThan(1000));
     expect(String.fromCharCodes(bytes.sublist(4, 8)), 'TFL3');
