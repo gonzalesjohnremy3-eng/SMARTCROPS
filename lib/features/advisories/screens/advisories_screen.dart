@@ -75,13 +75,9 @@ class AdvisoriesScreen extends StatelessWidget {
                         ),
                         if (service.unreadNotificationCount > 0)
                           TextButton(
-                            onPressed: () async {
+                            onPressed: () {
                               context.trackEvent('advisory_marked_read');
-                              for (final n in service.notifications) {
-                                if (!n.isRead) {
-                                  await service.markNotificationAsRead(n.id);
-                                }
-                              }
+                              service.markAllNotificationsAsRead();
                             },
                             style: TextButton.styleFrom(
                               foregroundColor: AppColors.canopy,
