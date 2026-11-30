@@ -76,6 +76,18 @@ export function classifyGeminiError(status: number, body: string): ProviderFailu
   return { kind: 'other', shouldDeactivate: false, message };
 }
 
+export function classifyPlantNetError(status: number, body: string): ProviderFailure {
+  const { detail } = readError(body);
+  const message = `plantnet ${status}: ${(detail || body).slice(0, 200)}`;
+
+  if (status === 401 || status === 403 || /api.?key|unauthorized|forbidden/i.test(body)) {
+    return { kind: 'key_invalid', shouldDeactivate: true, message };
+  }
+  if (status === 429) return { kind: 'rate_limited', shouldDeactivate: false, message };
+  if (status >= 500) return { kind: 'transient', shouldDeactivate: false, message };
+  return { kind: 'other', shouldDeactivate: false, message };
+}
+
 /** A fetch that hit its time limit: the model was too slow to answer. */
 export function isTimeout(error: unknown): boolean {
   return error instanceof DOMException &&
