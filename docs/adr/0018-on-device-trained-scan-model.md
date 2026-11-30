@@ -22,5 +22,5 @@ Add `SCAN_ENGINE=local_ml` as a build-time flag. The default remains the existin
 ## Considered alternatives
 
 - **Keep only the API path:** continues to depend on provider keys and connectivity; rejected.
-- **Replace the API path outright:** would remove a working, evaluated engine before the local model is ready; rejected.
+- **Replace the API path outright:** would remove a working, evaluated engine before the local model is ready; rejected. Web builds of `local_ml` fall back to the API engine because TFLite is not available there.
 - **`tflite_flutter`:** no longer maintained; `flutter_litert` keeps the same interpreter API and is maintained.

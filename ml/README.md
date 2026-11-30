@@ -40,7 +40,7 @@ The normal report uses a random split, so training and test images share the sam
 
 ## Using v1 in the app
 
-The v1 assets in `assets/models/` are the defaults for `local_ml`, so this is all a local build needs:
+The v1 assets in `assets/models/` are the defaults for `local_ml` on native platforms (web falls back to the API engine), so this is all a local build needs:
 
 ```sh
 flutter run --dart-define=SCAN_ENGINE=local_ml
