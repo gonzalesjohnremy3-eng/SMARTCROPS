@@ -12,19 +12,19 @@ const String kScanEngine = String.fromEnvironment(
   'SCAN_ENGINE',
   defaultValue: 'api',
 );
-/// Model, labels and metadata can be swapped with dart-defines when a new
-/// model is trained; the bootstrap stays the default.
+/// The trained v1 model is the default for `local_ml`; the dart-defines allow
+/// experiments with a replacement or with the older bootstrap model.
 const String kLocalModelAsset = String.fromEnvironment(
   'SCAN_MODEL_ASSET',
-  defaultValue: 'assets/models/crop_classifier_v0_bootstrap.tflite',
+  defaultValue: 'assets/models/crop_classifier_v1.tflite',
 );
 const String kLocalLabelsAsset = String.fromEnvironment(
   'SCAN_LABELS_ASSET',
-  defaultValue: 'assets/models/labels_v0_bootstrap.json',
+  defaultValue: 'assets/models/labels_v1_model.json',
 );
 const String kLocalMetaAsset = String.fromEnvironment(
   'SCAN_META_ASSET',
-  defaultValue: 'assets/models/model_meta_v0_bootstrap.json',
+  defaultValue: 'assets/models/model_meta_v1.json',
 );
 
 /// Thresholds are whole percentages so they stay compile-time constants.

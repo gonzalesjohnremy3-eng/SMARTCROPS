@@ -38,18 +38,15 @@ The full run adds rice tungro and pechay (healthy vs symptomatic) and trains on 
 
 The normal report uses a random split, so training and test images share the same cameras and backgrounds. The first v1 (Zenodo rice, PlantVillage corn/tomato) scored about 99% there but only 70% on held-out rice blast and 38% on held-out rice healthy from a different source — corn/tomato stayed at 96–100%. That is why full mode now mixes rice sources and why `ml/eval_external.py` is part of the run. Ship only when the external table is acceptable for every class; a model that only scores well on its own source is not shippable.
 
-## Switching the app to v1
+## Using v1 in the app
 
-Copy the Colab outputs into `assets/models/`, then select them at build time:
+The v1 assets in `assets/models/` are the defaults for `local_ml`, so this is all a local build needs:
 
 ```sh
-flutter run --dart-define=SCAN_ENGINE=local_ml \
-  --dart-define=SCAN_MODEL_ASSET=assets/models/crop_classifier_v1.tflite \
-  --dart-define=SCAN_LABELS_ASSET=assets/models/labels_v1_model.json \
-  --dart-define=SCAN_META_ASSET=assets/models/model_meta_v1.json
+flutter run --dart-define=SCAN_ENGINE=local_ml
 ```
 
-Thresholds are also build defines, in whole percentages: `SCAN_MIN_PROBABILITY_PERCENT` (default 60) and `SCAN_MIN_MARGIN_PERCENT` (default 15). After a full run writes `ml/out/eval_predictions.json`, `python ml/tune_thresholds.py` sweeps both values with the same crop mask as the app and prints a ready-to-use build command. Run Flutter tests with the same defines when checking a swapped model: the contract test reads these paths from build config.
+The dart-defines `SCAN_MODEL_ASSET`, `SCAN_LABELS_ASSET`, and `SCAN_META_ASSET` remain available for experiments. Thresholds are whole-percent defines: `SCAN_MIN_PROBABILITY_PERCENT` (default 60) and `SCAN_MIN_MARGIN_PERCENT` (default 15). The v1 report and a phone smoke test support 60/15; the tuner's higher suggestions assume the clean evaluation set matches field photos, which is not true. After a full run writes `ml/out/eval_predictions.json`, `python ml/tune_thresholds.py` sweeps both values with the same crop mask as the app and prints a ready-to-use build command. The contract test reads these paths from build config, so pass the same defines when checking a swapped model.
 
 ## Contract
 
