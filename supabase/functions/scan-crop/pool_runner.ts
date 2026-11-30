@@ -1,5 +1,5 @@
 import { Budget } from './budget.ts';
-import { KeyRateLimited, ModelUnavailable, ProviderKeyUnavailable } from './ai_errors.ts';
+import { ModelUnavailable } from './ai_errors.ts';
 
 export interface DiagnosisResult {
   disease_detected: string;
@@ -16,10 +16,6 @@ export interface PoolKey {
   daily_quota_limit: number;
 }
 
-interface PoolClient {
-  from(table: string): any;
-}
-
 export interface PoolOutcome {
   result: DiagnosisResult | null;
   usedKey: PoolKey | null;
@@ -33,24 +29,54 @@ export interface AttemptContext {
   budget?: Budget;
 }
 
-// Gemini is the primary provider and OpenAI the fallback, whatever their usage.
-const PROVIDER_ORDER = ['gemini', 'google', 'openai'];
+export const DEFAULT_PROVIDER_ORDER = ['gemini', 'google', 'openai', 'plantnet'];
 
-function providerRank(provider: string): number {
-  const rank = PROVIDER_ORDER.indexOf((provider ?? '').toLowerCase());
-  return rank === -1 ? PROVIDER_ORDER.length : rank;
+export function normalizeProvider(provider: string): string {
+  const value = (provider ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return value === 'plntnet' ? 'plantnet' : value;
 }
 
-/** Primary provider first, then the least used key within each provider. */
-export function orderKeys(keys: PoolKey[]): PoolKey[] {
-  return [...keys].sort((a, b) =>
-    providerRank(a.provider) - providerRank(b.provider) ||
-    a.current_usage_count - b.current_usage_count
-  );
+export function parseProviderOrder(raw: string | undefined): string[] {
+  const order = (raw ?? '')
+    .split(',')
+    .map((value) => normalizeProvider(value))
+    .filter((value) => value.length > 0);
+  return order.length > 0 ? order : DEFAULT_PROVIDER_ORDER;
+}
+
+export function parsePreferredKeyIds(raw: string | undefined): string[] {
+  return (raw ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+}
+
+function providerRank(provider: string, order: readonly string[]): number {
+  const rank = order.indexOf(normalizeProvider(provider));
+  return rank === -1 ? order.length : rank;
+}
+
+/** Preferred key ids first, then primary provider and the least used key. */
+export function orderKeys(
+  keys: PoolKey[],
+  order: readonly string[] = DEFAULT_PROVIDER_ORDER,
+  preferredIds: readonly string[] = [],
+): PoolKey[] {
+  const preferredRank = new Map(preferredIds.map((id, index) => [id, index]));
+  return [...keys].sort((a, b) => {
+    const aPreferred = preferredRank.get(a.id);
+    const bPreferred = preferredRank.get(b.id);
+    if (aPreferred !== undefined || bPreferred !== undefined) {
+      if (aPreferred === undefined) return 1;
+      if (bPreferred === undefined) return -1;
+      return aPreferred - bPreferred;
+    }
+    return providerRank(a.provider, order) - providerRank(b.provider, order) ||
+      a.current_usage_count - b.current_usage_count;
+  });
 }
 
 export async function runKeyPool(
-  client: PoolClient,
   keys: PoolKey[],
   diagnose: (key: PoolKey, context: AttemptContext) => Promise<DiagnosisResult>,
   options: { budget?: Budget } = {},
@@ -70,17 +96,6 @@ export async function runKeyPool(
       const message = err instanceof Error ? err.message : String(err);
       attempts.push(`${key.provider}: ${message}`);
       if (err instanceof ModelUnavailable) context.skipModels.add(err.model);
-      // Throttled keys are fine; only a key the provider rejects is turned off.
-      if (err instanceof KeyRateLimited) continue;
-      if (err instanceof ProviderKeyUnavailable) {
-        const { error } = await client
-          .from('ai_keys_pool')
-          .update({ is_active: false, updated_at: new Date().toISOString() })
-          .eq('id', key.id);
-        if (error) {
-          attempts.push(`${key.provider}: could not disable key ${key.id}: ${error.message}`);
-        }
-      }
     }
   }
   return { result: null, usedKey: null, attempts };

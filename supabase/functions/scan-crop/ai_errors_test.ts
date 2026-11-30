@@ -6,7 +6,7 @@ function assertEqual(actual: unknown, expected: unknown, label: string) {
   }
 }
 
-Deno.test('insufficient quota marks the key dead with a clean message', () => {
+Deno.test('insufficient quota is classified as an unusable key with a clean message', () => {
   const body = JSON.stringify({
     error: {
       message: 'You have no credits remaining. Add credits to continue using the API.',
@@ -20,7 +20,7 @@ Deno.test('insufficient quota marks the key dead with a clean message', () => {
   assertEqual(failure.message, 'OpenAI account out of credits', 'message');
 });
 
-Deno.test('transient rate limit does not deactivate the key', () => {
+Deno.test('transient rate limit is classified as rate limited', () => {
   const body = JSON.stringify({
     error: { message: 'Rate limit reached', type: 'rate_limit_exceeded' },
   });
@@ -31,7 +31,7 @@ Deno.test('transient rate limit does not deactivate the key', () => {
   assertEqual(failure.message, 'openai 429: Rate limit reached', 'message');
 });
 
-Deno.test('non-JSON error body stays visible and does not deactivate', () => {
+Deno.test('non-JSON error body stays visible in the failure message', () => {
   const failure = classifyOpenAIError(500, 'upstream exploded');
 
   assertEqual(failure.shouldDeactivate, false, 'shouldDeactivate');
@@ -40,6 +40,7 @@ Deno.test('non-JSON error body stays visible and does not deactivate', () => {
 
 import {
   classifyGeminiError,
+  classifyPlantNetError,
   KeyRateLimited,
   ModelUnavailable,
   ProviderKeyUnavailable,
@@ -82,7 +83,7 @@ Deno.test('an OpenAI server error is transient', () => {
   assertEqual(classifyOpenAIError(503, 'overloaded').kind, 'transient', 'kind');
 });
 
-Deno.test('out of credits stays a reason to deactivate the key', () => {
+Deno.test('out of credits stays classified as an unusable key', () => {
   const failure = classifyOpenAIError(429, '{"error":{"type":"insufficient_quota"}}');
 
   assertEqual(failure.shouldDeactivate, true, 'shouldDeactivate');
@@ -94,14 +95,33 @@ Deno.test('a transient failure becomes an error naming the model that is overloa
   assertEqual(error instanceof ModelUnavailable && error.model, 'gemini-3.6-flash', 'model');
 });
 
-Deno.test('a dead key becomes the error that deactivates it', () => {
+Deno.test('an unusable key becomes the provider rejection error', () => {
   const error = toProviderError({ kind: 'key_invalid', shouldDeactivate: true, message: 'bad key' }, 'm');
 
   assertEqual(error instanceof ProviderKeyUnavailable, true, 'type');
 });
 
-Deno.test('a rate limit becomes the error that skips the key without deactivating it', () => {
+Deno.test('a rate limit becomes the error that skips the key for this scan', () => {
   const error = toProviderError({ kind: 'rate_limited', shouldDeactivate: false, message: 'slow down' }, 'm');
 
   assertEqual(error instanceof KeyRateLimited, true, 'type');
+});
+
+Deno.test('an invalid Pl@ntNet key is unusable', () => {
+  const failure = classifyPlantNetError(401, '{"error":"Invalid API key"}');
+
+  assertEqual(failure.kind, 'key_invalid', 'kind');
+  assertEqual(failure.shouldDeactivate, true, 'shouldDeactivate');
+});
+
+Deno.test('a Pl@ntNet quota error is classified as rate limited', () => {
+  const failure = classifyPlantNetError(429, 'quota exceeded');
+
+  assertEqual(failure.kind, 'rate_limited', 'kind');
+  assertEqual(failure.shouldDeactivate, false, 'shouldDeactivate');
+});
+
+Deno.test('a Pl@ntNet server error is transient while a non-plant photo is just an error', () => {
+  assertEqual(classifyPlantNetError(503, 'overloaded').kind, 'transient', 'kind');
+  assertEqual(classifyPlantNetError(404, 'Species not found').kind, 'other', 'kind');
 });
