@@ -15,9 +15,12 @@ For the full set, open `ml/full_dataset_colab.ipynb` in Colab. It installs `ml/r
 ```sh
 python ml/fetch_datasets.py --source full --per-class 400
 python ml/train.py --mode full                  # full model into ml/out/
+python ml/eval_external.py                      # source-held-out check
 ```
 
 `--remote-zenodo` extracts images directly from Zenodo with HTTP ranges when the zips are not downloaded locally (works anywhere, but slow outside Colab). `--out` redirects the prepared folder for experiments and tests.
+
+Full mode mixes a second rice source (Hugging Face) into the Zenodo rice classes and holds back `--external-per-class` images (default 40) per rice class in `ml/data/external/`. Use `--no-mix-rice` to reproduce the earlier single-source run.
 
 `ml/data/` and `ml/out/` are gitignored. The bootstrap model, its labels, and its metadata are checked in under `assets/models/`.
 
@@ -30,6 +33,10 @@ Sources for the bootstrap are the Hugging Face rice dataset and the GitHub Plant
 ## Full model
 
 The full run adds rice tungro and pechay (healthy vs symptomatic) and trains on a larger set. It trains the head, then fine-tunes the last 40 base layers with flip/brightness/contrast augmentation at a low learning rate. The exported model uses dynamic-range INT8 weights with float32 I/O; `--quantize float16` or `--quantize int8` are available for comparison. Full INT8 activations are experimental: in local validation they changed confidence values substantially (argmax 5/8, max difference 0.69), so they are not the default. It writes `ml/out/crop_classifier_v1.tflite`, `labels_v1_model.json`, `model_meta_v1.json`, and `ml/eval_report.md`. To ship it, replace the bootstrap asset, point `kLocalModelAsset` in `lib/app/build_config.dart` at the new file, and re-check the thresholds against the new evaluation report. Pechay needs a manual export placed in `ml/data/raw/pechay/{healthy,symptomatic}/`. The Roboflow API key path is not automated yet.
+
+## External evaluation
+
+The normal report uses a random split, so training and test images share the same cameras and backgrounds. The first v1 (Zenodo rice, PlantVillage corn/tomato) scored about 99% there but only 70% on held-out rice blast and 38% on held-out rice healthy from a different source — corn/tomato stayed at 96–100%. That is why full mode now mixes rice sources and why `ml/eval_external.py` is part of the run. Ship only when the external table is acceptable for every class; a model that only scores well on its own source is not shippable.
 
 ## Switching the app to v1
 
