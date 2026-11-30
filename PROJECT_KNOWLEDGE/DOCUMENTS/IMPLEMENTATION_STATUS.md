@@ -170,11 +170,11 @@ The separate CropCare design line was removed so the app has a single design sou
 | CropCare contracts removed | **[x]** | `test/cropcare/`, `test/design/cropcare_prototype_contract_test.dart` deleted |
 | Field Almanac remains the only design line | **[x]** | `design/prototypes/`, `design/prototypes/IMPLEMENTATION_MAP.md` |
 
-Current verification: flutter test (678 passing); flutter analyze (info-level lints, no errors); deno test (60 passing across scan-crop and send-campaign seams).
+Current verification: flutter test (681 passing); flutter analyze (info-level lints, no errors); deno test (60 passing across scan-crop and send-campaign seams).
 
 ## On-device scan model (2026-11-29)
 
-`SCAN_ENGINE=local_ml` runs the bundled trained leaf classifier instead of calling the `scan-crop` edge function; the API path remains the default. The shippable model is now `assets/models/crop_classifier_v1.tflite` (12 classes: rice, corn, tomato; pechay pending images), dynamic-range INT8 weights, with 97–100% accuracy on source-held-out rice images and a passing on-device scan smoke test at 60%/15% thresholds. The 11-class bootstrap model is retained only as an integration artifact. `ml/` holds the manifest, taxonomy generator, fetch and train scripts, plus internal and external evaluation reports. Low-confidence or out-of-mask results become Inconclusive Scans: recorded in Health Log, excluded from statistics, with no notification and no confidence figure.
+`SCAN_ENGINE=local_ml` runs the bundled trained leaf classifier instead of calling the `scan-crop` edge function; the API path remains the default and is also the fallback on web, where TFLite is unavailable. The shippable model is now `assets/models/crop_classifier_v1.tflite` (12 classes: rice, corn, tomato; pechay pending images), dynamic-range INT8 weights, with 97–100% accuracy on source-held-out rice images and a passing on-device scan smoke test at 60%/15% thresholds. The 11-class bootstrap model is retained only as an integration artifact. `ml/` holds the manifest, taxonomy generator, fetch and train scripts, plus internal and external evaluation reports. Low-confidence or out-of-mask results become Inconclusive Scans: recorded in Health Log, excluded from statistics, with no notification and no confidence figure.
 
 ---
 
