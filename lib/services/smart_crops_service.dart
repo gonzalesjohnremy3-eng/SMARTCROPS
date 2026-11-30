@@ -17,6 +17,24 @@ import 'package:smart_crops/features/auth/domain/oauth_redirect.dart';
 /// app always gets the function's answer (see scan_timeout_contract_test).
 const aiScanTimeout = Duration(seconds: 50);
 
+/// Applies a read update to the cached notifications without a data reload.
+List<AppNotification> applyNotificationReadUpdate(
+  List<AppNotification> notifications, {
+  String? notificationId,
+}) =>
+    notifications
+        .map(
+          (notification) => notification.isRead ||
+                  (notificationId != null && notification.id != notificationId)
+              ? notification
+              : AppNotification.fromJson({
+                  ...notification.toJson(),
+                  'severity': notification.severity,
+                  'is_read': true,
+                }),
+        )
+        .toList(growable: false);
+
 class SmartCropsService with ChangeNotifier {
   SmartCropsService({
     SupabaseClient? supabase,
@@ -503,7 +521,23 @@ class SmartCropsService with ChangeNotifier {
         .from('notifications')
         .update({'is_read': true})
         .eq('id', notificationId);
-    await initializeUserData();
+    _notifications = applyNotificationReadUpdate(
+      _notifications,
+      notificationId: notificationId,
+    );
+    notifyListeners();
+  }
+
+  Future<void> markAllNotificationsAsRead() async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null || unreadNotificationCount == 0) return;
+    await _supabase
+        .from('notifications')
+        .update({'is_read': true})
+        .eq('user_id', userId)
+        .eq('is_read', false);
+    _notifications = applyNotificationReadUpdate(_notifications);
+    notifyListeners();
   }
 
   Future<void> signInWithPhoneOtp(String phoneNumber) async {
