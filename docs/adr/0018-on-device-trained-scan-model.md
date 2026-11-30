@@ -15,7 +15,7 @@ Add `SCAN_ENGINE=local_ml` as a build-time flag. The default remains the existin
 
 - Inconclusive Scans are stored in the Health Log, excluded from statistics, and send no notification or confidence figure.
 - A `scan_history.outcome` migration is required before a local-mode build can save a Scan.
-- The bootstrap lacks rice tungro and pechay; those Farmers get Inconclusive until the full model is trained in Colab and replaces the asset.
+- The bootstrap lacks rice tungro and pechay and was only an integration artifact; the full v1 model is now bundled as the default for local builds. Pechay still has no labelled export, so those Farmers get Inconclusive until images are supplied.
 - Free Scan quota and Agri Pro are unchanged: an Inconclusive Scan still uses a scan.
 - Taxonomy, label file, model output size, and curated knowledge are covered by contract tests.
 
