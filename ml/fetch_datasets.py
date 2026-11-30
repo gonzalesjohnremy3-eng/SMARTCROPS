@@ -2,7 +2,9 @@
 
 Sources:
   * Bootstrap rice: huggingface.co/datasets/notnova/Rice_Leaf_Dataset (MIT)
-  * Full rice: Zenodo records 15817084 and 17175416 (CC BY 4.0)
+  * Full rice: Zenodo records 15817084 and 17175416 (CC BY 4.0) plus HF rice
+    images (MIT) so blast/healthy are not tied to one camera/source. A
+    source-held-out HF slice goes to ml/data/external for honest evaluation.
   * Corn/tomato: github.com/spMohanty/PlantVillage-Dataset (CC BY-SA 3.0)
   * Pechay: manual export in ml/data/raw/pechay/{healthy,symptomatic}
 
@@ -170,6 +172,71 @@ def fetch_class(
         list(pool.map(fetch, pairs))
 
 
+def fetch_pairs(
+    folder: Path,
+    pairs: list[tuple[str, str]],
+    workers: int,
+    label: str,
+) -> None:
+    """Download files into [folder], leaving files that already exist."""
+    folder.mkdir(parents=True, exist_ok=True)
+    missing = [
+        pair for pair in pairs if not (folder / pair[1]).is_file()
+    ]
+    if not missing:
+        print(f"skip {label} (already downloaded)")
+        return
+    print(f"download {label}: {len(missing)} files")
+
+    def fetch(pair: tuple[str, str]) -> None:
+        url, name = pair
+        download(url, folder / name)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(fetch, missing))
+
+
+def mix_hf_rice(
+    class_id: str,
+    folder: str,
+    train_limit: int,
+    holdout_limit: int,
+    seed: int,
+    workers: int,
+    external_dir: Path,
+) -> None:
+    """Add a second rice source and keep a source-held-out eval slice.
+
+    Training and evaluation images come from the same Hugging Face dataset but
+    never overlap, so the eval still measures a source the model has not seen
+    (the Zenodo rice images are a third source).
+    """
+    paths = [
+        entry["path"]
+        for entry in get_json(HF_TREE.format(folder=urllib.parse.quote(folder)))
+        if entry.get("type") == "file"
+        and Path(entry["path"]).suffix.lower() in IMAGE_SUFFIXES
+    ]
+    random.Random(seed).shuffle(paths)
+    holdout = paths[:holdout_limit]
+    training = paths[holdout_limit : holdout_limit + train_limit]
+
+    if holdout:
+        fetch_pairs(
+            external_dir / class_id,
+            [(HF_FILE.format(path=path), f"hf_{Path(path).name}") for path in holdout],
+            workers,
+            f"external {class_id}",
+        )
+    if training:
+        fetch_pairs(
+            PREPARED / class_id,
+            [(HF_FILE.format(path=path), f"hf_{Path(path).name}") for path in training],
+            workers,
+            f"hf {class_id}",
+        )
+
+
 def fetch_zenodo_class(
     class_id: str,
     limit: int,
@@ -242,12 +309,26 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--remote-zenodo", action="store_true")
     parser.add_argument("--out", type=Path)
+    parser.add_argument(
+        "--mix-rice",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="add Hugging Face rice images to full-mode rice classes",
+    )
+    parser.add_argument("--hf-per-class", type=int, default=300)
+    parser.add_argument("--external-dir", type=Path)
+    parser.add_argument("--external-per-class", type=int, default=40)
     args = parser.parse_args()
 
     global PREPARED
     if args.out is not None:
         PREPARED = args.out.resolve()
     PREPARED.mkdir(parents=True, exist_ok=True)
+    external_dir = (
+        args.external_dir.resolve()
+        if args.external_dir is not None
+        else PREPARED.parent / "external"
+    )
     known = {entry["id"] for entry in MANIFEST["classes"]}
 
     if args.source == "full":
@@ -258,6 +339,19 @@ def main() -> None:
                     args.per_class,
                     args.seed + index,
                     args.remote_zenodo,
+                )
+        if args.mix_rice:
+            for index, (class_id, folder) in enumerate(RICE_FOLDERS.items()):
+                if class_id not in known:
+                    continue
+                mix_hf_rice(
+                    class_id,
+                    folder,
+                    args.hf_per_class,
+                    args.external_per_class,
+                    args.seed + 200 + index,
+                    args.workers,
+                    external_dir,
                 )
     else:
         for index, (class_id, folder) in enumerate(RICE_FOLDERS.items()):
